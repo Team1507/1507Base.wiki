@@ -13,7 +13,7 @@ public static Command build() {
     return new AutoSequence()
         .startTimer()
         .resetPose(Nodes.Robot.Start.CENTER)
-        .driveForwardMeters(5.0, kSwerve.MAX_SPEED, true)
+        .driveForwardMeters(5.0, true)
         .stop()
         .build();
 }
@@ -39,7 +39,7 @@ public final class MyRoutine {
         return new AutoSequence()
             .startTimer()
             .resetPose(Nodes.Robot.Start.LEFT)
-            .driveToPoint(Nodes.Robot.Score.LEFT, 1.5, true)
+            .slow().driveToPoint(Nodes.Robot.Score.LEFT, true)
             // add your steps here
             .stop()
             .build();
@@ -72,8 +72,8 @@ If you add a new subsystem that auto routines need to use, add it to `AutoBuilde
 | Method | What it does |
 |--------|-------------|
 | `resetPose(pose)` | Sets the robot's known position on the field. Call this first in every routine. |
-| `driveForwardMeters(distance, velocity, stopAtEnd)` | Drives straight forward a fixed distance along the current heading. |
-| `driveToPoint(pose, velocity, stopAtEnd)` | Drives to a field coordinate using APF deceleration. |
+| `driveForwardMeters(distance, stopAtEnd)` | Drives straight forward a fixed distance. Speed from the preceding modifier, or full speed if none. |
+| `driveToPoint(pose, stopAtEnd)` | Drives to a field coordinate using APF deceleration. Speed from the preceding modifier, or full speed if none. |
 | `changeHeading(degrees)` | Rotates to face a new direction (0° = away from driver station). |
 | `stop()` | Stops all drive motors. |
 
@@ -88,8 +88,8 @@ If you add a new subsystem that auto routines need to use, add it to `AutoBuilde
 Speed modifiers change how fast the next motion step runs. They must appear **immediately before** the motion step they apply to, and reset automatically after that step.
 
 ```java
-.slow().driveToPoint(Nodes.Robot.Score.LEFT, 5.0, true)     // 50% speed, precise approach
-.creep().driveToPoint(Nodes.Robot.Pickup.STATION, 1.0, true) // 30% speed, final alignment
+.slow().driveToPoint(Nodes.Robot.Score.LEFT, true)     // 50% speed, precise approach
+.creep().driveToPoint(Nodes.Robot.Pickup.STATION, true) // 30% speed, final alignment
 ```
 
 | Method | Speed | Angular rate | When to use |
@@ -112,7 +112,7 @@ Each branch inside a group is written as a lambda `seq -> seq.step1().step2()`. 
 
 ```java
 .parallel(
-    seq -> seq.driveToPoint(Nodes.Robot.Score.RIGHT, 1.5, true),
+    seq -> seq.slow().driveToPoint(Nodes.Robot.Score.RIGHT, true),
     seq -> seq.shooterSpinUp()
 )
 // Both driving and spinning up the shooter happen at the same time.
@@ -123,7 +123,7 @@ Each branch inside a group is written as a lambda `seq -> seq.step1().step2()`. 
 
 ```java
 .race(
-    seq -> seq.driveToPoint(Nodes.Robot.Pickup.APPROACH, 5.0, true),
+    seq -> seq.driveToPoint(Nodes.Robot.Pickup.APPROACH, true),
     seq -> seq.waitSeconds(2.0)
 )
 // The robot drives toward the pickup, but stops after 2 seconds
@@ -134,8 +134,8 @@ Each branch inside a group is written as a lambda `seq -> seq.step1().step2()`. 
 
 ```java
 .deadline(
-    seq -> seq.driveToPoint(Nodes.Robot.Pickup.STATION, 1.0, true),  // this drives
-    seq -> seq.intakeRun()                                            // this runs alongside
+    seq -> seq.creep().driveToPoint(Nodes.Robot.Pickup.STATION, true),  // this drives
+    seq -> seq.intakeRun()                                               // this runs alongside
 )
 // Intake runs the entire time the robot is driving to the pickup station.
 // When the robot arrives, the intake stops too.
@@ -151,7 +151,7 @@ If you need to gate actions on match time:
 new AutoSequence()
     .startTimer()                    // start counting from 0
     .resetPose(Nodes.Robot.Start.CENTER)
-    .driveToPoint(Nodes.Robot.Score.CENTER, 1.5, true)
+    .slow().driveToPoint(Nodes.Robot.Score.CENTER, true)
     .waitUntilTime(3.0)              // wait until 3 seconds into auto
     .shoot()
     .build();
@@ -193,7 +193,7 @@ public static Command build() {
 
         // Drive to scoring position while spinning up
         .parallel(
-            seq -> seq.driveToPoint(Nodes.Robot.Score.RIGHT, 1.5, true),
+            seq -> seq.slow().driveToPoint(Nodes.Robot.Score.RIGHT, true),
             seq -> seq.shooterSpinUp()
         )
 
@@ -203,12 +203,12 @@ public static Command build() {
 
         // Drive to pickup with intake running
         .deadline(
-            seq -> seq.slow().driveToPoint(Nodes.Robot.Pickup.STATION_RIGHT, 1.0, true),
+            seq -> seq.creep().driveToPoint(Nodes.Robot.Pickup.STATION_RIGHT, true),
             seq -> seq.intakeRun()
         )
 
         // Drive back and score again
-        .driveToPoint(Nodes.Robot.Score.RIGHT, 2.0, true)
+        .driveToPoint(Nodes.Robot.Score.RIGHT, true)
         .shoot()
 
         .stop()

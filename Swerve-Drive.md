@@ -92,8 +92,8 @@ The default drive mode is **field-relative**: pushing the left joystick forward 
 | `brakeCommand()` | Locks all wheels in an X pattern — the robot resists being pushed |
 | `zeroHeadingCommand()` | Resets the gyro so the current direction becomes "forward" |
 | `resetPoseCommand(pose)` | Teleports the robot's known position to a given Pose2d |
-| `driveForwardMeters(distance, velocity, stop)` | Auto: drives straight forward a fixed distance |
-| `driveToPoint(target, velocity, stop)` | Auto: drives to a field coordinate |
+| `driveForwardMeters(distance, stopAtEnd)` | Auto: drives straight forward a fixed distance |
+| `driveToPoint(target, stopAtEnd)` | Auto: drives to a field coordinate |
 | `changeHeading(degrees)` | Auto: rotates to face a new heading |
 | `stopCommand()` | Cuts all motor output |
 
