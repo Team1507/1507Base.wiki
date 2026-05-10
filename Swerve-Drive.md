@@ -65,7 +65,7 @@ public static final Translation2d BACK_RIGHT_LOCATION  = new Translation2d(Inche
 WPILib convention: **+X is forward**, **+Y is left**.
 
 ### Maximum speed (`kSwerve`)
-`SPEED_AT_12_VOLTS` is the free-speed of the modules at full battery voltage. This comes from the motor data sheets combined with your gear ratio. The current value of 5.04 m/s is typical for SDS MK4i modules with Falcon 500 motors in the L2 ratio.
+`SPEED_AT_12_VOLTS` is the free-speed of the modules at full battery voltage. This comes from the motor data sheets combined with your gear ratio. The current value of 5.04 m/s is typical for SDS MK4i modules with TalonFX X60 motors in the L2 ratio.
 
 ---
 
