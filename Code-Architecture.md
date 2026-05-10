@@ -79,6 +79,8 @@ robot/
 Every mechanism (arm, elevator, intake, etc.) follows the same pattern:
 
 ```java
+import org.team1507.lib.core.util.CommandBuilder;
+
 public class MyMechanism extends Subsystem1507 {
 
     private final Motor1507 motor;
@@ -90,11 +92,18 @@ public class MyMechanism extends Subsystem1507 {
 
     // One command per "thing the robot can do" with this mechanism
     public Command runCommand() {
-        return this.run(() -> motor.runDuty(0.5));
+        return new CommandBuilder(this)
+            .named("MyMechanism.run")
+            .onExecute(() -> motor.runDuty(0.5))
+            .onEnd(motor::stop)
+            .runsUntilInterrupted();
     }
 
     public Command stopCommand() {
-        return this.runOnce(() -> motor.stop());
+        return new CommandBuilder(this)
+            .named("MyMechanism.stop")
+            .onInitialize(motor::stop)
+            .isFinished(true);
     }
 
     @Override
@@ -109,7 +118,8 @@ The key ideas:
 - `extends Subsystem1507` gives you `key()` and `log()` for telemetry
 - Motors are created using `Motor1507` (not raw CTRE classes)
 - Motor settings live in `Constants.java`, not inside the subsystem
-- Public methods return `Command` objects — they describe *what to do*, not *do it right now*
+- Public methods return `Command` objects built with `CommandBuilder` — they describe *what to do*, not *do it right now*
+- Composition (running multiple commands in sequence or parallel) happens in `RobotBehaviors` using WPILib `Commands.*`, not inside the subsystem
 
 ---
 

@@ -67,6 +67,7 @@ import edu.wpi.first.wpilibj2.command.Command;
 import org.team1507.lib.core.impl.ctre.Motor1507;
 import org.team1507.lib.core.impl.ctre.Motor1507.Type;
 import org.team1507.lib.core.framework.Subsystem1507;
+import org.team1507.lib.core.util.CommandBuilder;
 import org.team1507.robot.Constants.RobotMap;
 import org.team1507.robot.Constants.kIntake;
 
@@ -82,20 +83,28 @@ public class Intake extends Subsystem1507 {
 
     /** Runs the intake roller forward. Runs until the button is released. */
     public Command runCommand() {
-        return this.run(() -> roller.runDuty(kIntake.RUN_DUTY))
-            .withName("Intake.run");
+        return new CommandBuilder(this)
+            .named("Intake.run")
+            .onExecute(() -> roller.runDuty(kIntake.RUN_DUTY))
+            .onEnd(roller::stop)
+            .runsUntilInterrupted();
     }
 
     /** Runs the intake roller in reverse to eject a piece. */
     public Command reverseCommand() {
-        return this.run(() -> roller.runDuty(kIntake.REV_DUTY))
-            .withName("Intake.reverse");
+        return new CommandBuilder(this)
+            .named("Intake.reverse")
+            .onExecute(() -> roller.runDuty(kIntake.REV_DUTY))
+            .onEnd(roller::stop)
+            .runsUntilInterrupted();
     }
 
     /** Stops the intake. */
     public Command stopCommand() {
-        return this.runOnce(() -> roller.stop())
-            .withName("Intake.stop");
+        return new CommandBuilder(this)
+            .named("Intake.stop")
+            .onInitialize(roller::stop)
+            .isFinished(true);
     }
 
     // ── Periodic ──────────────────────────────────────────────────────────
@@ -108,10 +117,13 @@ public class Intake extends Subsystem1507 {
 }
 ```
 
-**Command vocabulary guide:**
-- `this.run(...)` — runs every loop tick, ends only when interrupted (good for "hold button to run")
-- `this.runOnce(...)` — runs once and immediately finishes (good for "press to stop")
-- `this.startEnd(onStart, onEnd)` — runs `onStart` once, then `onEnd` when interrupted (alternative to `.run()`)
+**CommandBuilder reference:**
+- `.onInitialize(runnable)` — runs once when the command starts
+- `.onExecute(runnable)` — runs every loop tick while the command is active
+- `.onEnd(runnable)` — runs once when the command ends (interrupted or finished)
+- `.runsUntilInterrupted()` — command never self-finishes; ends only when interrupted (good for "hold button to run")
+- `.isFinished(true)` — command finishes immediately after `onInitialize` runs (good for "press to stop")
+- `.named("Subsystem.action")` — sets the command name shown in AdvantageScope / Driver Station
 
 ---
 
