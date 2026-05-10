@@ -65,6 +65,7 @@ package org.team1507.robot.subsystems;
 
 import edu.wpi.first.wpilibj2.command.Command;
 import org.team1507.lib.core.impl.ctre.Motor1507;
+import org.team1507.lib.core.impl.ctre.Motor1507.Type;
 import org.team1507.lib.core.framework.Subsystem1507;
 import org.team1507.robot.Constants.RobotMap;
 import org.team1507.robot.Constants.kIntake;
@@ -74,7 +75,7 @@ public class Intake extends Subsystem1507 {
     private final Motor1507 roller;
 
     public Intake() {
-        roller = new Motor1507("Intake/Roller", RobotMap.INTAKE, Constants.CAN_BUS, kIntake.CONFIG);
+        roller = new Motor1507("Intake/Roller", Motor1507.Type.FX, RobotMap.INTAKE, kIntake.CONFIG);
     }
 
     // ── Commands ─────────────────────────────────────────────────────────

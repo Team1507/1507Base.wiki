@@ -85,7 +85,7 @@ public class MyMechanism extends Subsystem1507 {
 
     public MyMechanism() {
         // Create motors using Constants for CAN IDs and MotorConfig for settings
-        motor = new Motor1507("MyMechanism/Motor", Constants.RobotMap.MY_MOTOR, kMyMechanism.CONFIG);
+        motor = new Motor1507("MyMechanism/Motor", Motor1507.Type.FX, Constants.RobotMap.MY_MOTOR, kMyMechanism.CONFIG);
     }
 
     // One command per "thing the robot can do" with this mechanism
@@ -142,7 +142,7 @@ This means:
 
 ```java
 // Good — reads clearly, easy to change
-motor = new Motor1507("Elevator/Motor", RobotMap.ELEVATOR, kElevator.CONFIG);
+motor = new Motor1507("Elevator/Motor", Motor1507.Type.FX, RobotMap.ELEVATOR, kElevator.CONFIG);
 
 // Bad — CAN ID buried in constructor, PID hardcoded inside subsystem
 motor = new TalonFX(40);

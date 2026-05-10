@@ -19,7 +19,7 @@ public static final MotorConfig CONFIG =
         .build();
 
 // Use in your subsystem:
-motor = new Motor1507("Shooter/Flywheel", RobotMap.SHOOTER, Constants.CAN_BUS, CONFIG);
+motor = new Motor1507("Shooter/Flywheel", Motor1507.Type.FX, RobotMap.SHOOTER, CONFIG);
 ```
 
 ---

@@ -58,7 +58,7 @@ log("myPose",    swerve.getPose()); // Pose2d — shows up on field visualizatio
 These are published under the motor's name. For a motor created as:
 
 ```java
-new Motor1507("Shooter/Flywheel", RobotMap.SHOOTER, Constants.CAN_BUS, CONFIG)
+new Motor1507("Shooter/Flywheel", Motor1507.Type.FX, RobotMap.SHOOTER, CONFIG)
 ```
 
 The telemetry paths are:
