@@ -1,212 +1,195 @@
 # Motor Configuration
 
-Every motor on the robot is configured through a `MotorConfig` object defined in `Constants.java`. This page explains what each option does and when to use it.
+Every motor on the robot is configured with a `MotorConfig`, defined in `Constants.java`. This page explains how to write one.
+
+> **Applies to the `SystemCore` branch** (WPILib 2027). It becomes `main` at kickoff.
 
 ---
 
-## What is MotorConfig?
+## Start from a preset
 
-`MotorConfig` is a declarative way to describe how a motor should behave. Instead of writing dozens of individual CTRE API calls, you build one configuration object and pass it to `Motor1507`. The library takes care of applying it to the hardware.
+A **preset** fills in everything that's the same for every mechanism of that kind: control mode, brake or coast, current limits, gravity type, and "close enough" tolerance. You add only what's specific to **your** mechanism.
 
 ```java
-// Define in Constants.java:
-public static final MotorConfig CONFIG =
-    MotorConfig.builder(ControlMode.VELOCITY)
-        .inverted(false)
+// In Constants.java:
+public static final class kArm {
+    public static final MotorConfig CONFIG = MotorConfig.arm()
+        .gearRatio(50.0)            // motor turns per arm turn
         .withPID(0.5, 0.0, 0.0)
-        .withFeedforward(0.0, 0.12, 0.0)
-        .withStatorCurrentLimit(Amps.of(40.0))
+        .withGravity(0.1)
         .build();
+}
+```
 
-// Use in your subsystem:
-motor = new Motor1507("Shooter/Flywheel", Motor1507.Type.FX, RobotMap.SHOOTER, CONFIG);
+| Preset | Use for | Control | Neutral | Stator / supply limit | Also sets |
+|--------|---------|---------|---------|-----------------------|-----------|
+| `MotorConfig.roller()` | Intake and feeder rollers where **force** matters (keeps pushing as the hopper fills) | torque | coast | 80 A / 35 A, drops to 15 A after 4 s | stall detection. Needs Phoenix Pro. |
+| `MotorConfig.flywheel()` | Shooters, and anything that should hold a **speed** | velocity | coast | 80 A / 40 A | 50 RPM tolerance |
+| `MotorConfig.arm()` | Arms and pivots (gravity pulls hardest when horizontal) | position | brake | 60 A / 30 A | cosine gravity, 2° tolerance |
+| `MotorConfig.elevator()` | Elevators and straight-line mechanisms | position | brake | 80 A / 30 A | constant gravity, 1 cm tolerance. **Needs a drum diameter.** |
+| `MotorConfig.position()` | Turrets, hoods, hoppers (no gravity to fight) | position | brake | 60 A / 30 A | 2° tolerance |
+
+Where these numbers come from: CTRE's current-limit guide (elevator 80 A / 30 A) and Team 340's 2026 robot (flywheel 80 A / 40 A, coast; rollers with a low sustained supply limit). They're **starting points**; tune them on your robot.
+
+### Change anything you need
+
+Anything you write after the preset wins. Leave it out, and you get the preset's value.
+
+```java
+MotorConfig.arm()           // brake, not inverted...
+    .inverted(true)         // ...except this arm is inverted
+    .withCoast()            // ...and coasts
+    .gearRatio(50.0)
+    .withPID(0.5, 0.0, 0.0)
+    .withGravity(0.1)
+    .build();
+```
+
+### Left and right: copy a config
+
+Two motors that match except for direction? Write one config and copy it:
+
+```java
+public static final MotorConfig RIGHT_SHOOTER = MotorConfig.flywheel()
+    .withPID(0.3, 0.0, 0.0)
+    .withFeedforward(0.0, 0.12, 0.0)
+    .build();
+
+public static final MotorConfig LEFT_SHOOTER = MotorConfig.copy(RIGHT_SHOOTER)
+    .inverted(true)
+    .build();
+```
+
+`copy()` keeps every value, so tuning the right side updates the left side too. You can change anything on the copy, not just inversion.
+
+---
+
+## Why every preset has a supply limit
+
+In 2026 we lost matches to **brownouts**: the battery voltage dropped so low that the robot shut its motors off.
+
+- **Stator limit** (motor side): limits torque and heat.
+- **Supply limit** (battery side): limits how hard each motor can pull on the battery. **This is the brownout protection.**
+
+Strong teams use a high stator limit (plenty of torque) with a low supply limit (a protected battery). Our 2026 flywheels and arms had no supply limit at all. Every preset now has one, and the build checks that it's there.
+
+```java
+.withSupplyCurrentLimit(40)          // amps
+.withSupplyLowerLimit(15, 4)         // drop to 15 A after 4 s of limiting (jammed or stalled mechanisms)
+.withStatorCurrentLimit(80)          // amps
+```
+
+> Don't use voltage limits or ramp rates to tame a mechanism; use the stator limit instead. (CTRE's advice: ramp rates are "almost certainly not what you want" for closed-loop control.)
+
+---
+
+## Mechanism units
+
+Set the gear ratio so the motor works in **mechanism** units (arm degrees, flywheel RPM) instead of motor turns:
+
+```java
+.gearRatio(50.0)                     // 50 motor turns = 1 arm turn
+```
+
+For elevators, also give the drum or sprocket diameter, so the motor can work in meters and inches:
+
+```java
+MotorConfig.elevator()
+    .gearRatio(9.0)
+    .withDrumDiameterMeters(0.05)    // or .withDrumDiameterInches(2.0)
+    .withPID(5.0, 0.0, 0.0)
+    .withGravity(0.3)
+    .build();
+```
+
+"Close enough" tolerances (used to decide when a mechanism has reached its target):
+
+```java
+.withToleranceDegrees(2.0)           // arms, turrets
+.withToleranceMeters(0.01)           // elevators (or .withToleranceInches(0.5))
+.withToleranceRPM(50)                // flywheels
 ```
 
 ---
 
-## Control modes
+## Gains
 
-The first argument to `builder()` sets the control mode — how the motor interprets commands.
+```java
+.withPID(kP, kI, kD)                 // how hard it corrects error
+.withFeedforward(kS, kV, kA)         // kS: volts to start moving; kV: volts per rps; kA: usually 0
+.withGravity(kG)                     // volts to hold against gravity (arm and elevator presets)
+```
 
-| Mode | Use for | Command method |
-|------|---------|----------------|
-| `DUTY_CYCLE` | Simple rollers, feeders — just "spin at X% power" | `motor.runDuty(0.6)` |
-| `TORQUE` | Intake rollers — constant gripping force regardless of load | `motor.runTorqueCurrent(15.0)` |
-| `VELOCITY` | Flywheels — hold a precise RPM | `motor.setVelocityRPS(50.0)` |
-| `POSITION` | Arms, elevators — go to a specific angle or height | `motor.setPositionVoltage(rotations)` |
-| `MOTION_MAGIC` | Same as POSITION but with a smooth velocity profile | `motor.setPositionVoltage(rotations)` |
+- **kP** — start small and increase until it responds quickly without oscillating. For flywheels, CTRE suggests roughly 0.1–0.4.
+- **kI** — usually 0.
+- **kD** — dampens oscillation. For velocity control (flywheels), keep it 0.
+- **kV** — for a flywheel geared 1:1 on a Kraken, about 0.12. If you calculated it in meters per second, it's in the wrong units.
 
-> **Start simple.** Use `DUTY_CYCLE` first when prototyping a new mechanism. Switch to a closed-loop mode once the mechanism is physically built and you can measure its response.
+Rollers use torque control, which doesn't use gains. The build will tell you if you add some by mistake.
 
 ---
 
-## All builder options
+## Other options
 
-### `.inverted(boolean)`
-Flips the direction the motor spins. Set to `true` if the motor runs backwards.
+| Option | What it does |
+|--------|--------------|
+| `.inverted(true)` | Reverse the motor's direction |
+| `.withBrake()` / `.withCoast()` | Resist motion when stopped / spin freely |
+| `.withFOC()` | ~15% more power; needs Phoenix Pro on that motor |
+| `.withForwardLimit(enable, resetPosition, value)` | Hardware limit switch (also `.withReverseLimit`) |
+| `.withStallCurrentThreshold(amps)`, `.withStallVelocityThreshold(rps)`, `.withStallTime(s)` | When the motor counts as stalled (see below) |
+| `.withSimVelocityRps(rps)` | How fast the motor moves in simulation only |
+| `.slot(1)` | Fill a second PID slot (pass several configs to one motor) |
 
-```java
-.inverted(true)
-```
+### Stall detection
 
-### `.withPID(kP, kI, kD)`
-Sets the PID gains for closed-loop control modes (VELOCITY, POSITION, MOTION_MAGIC).
+A motor counts as **stalled** when it's drawing more than the stall current, moving slower than the stall velocity, for longer than the stall time. For example: an arm pushing against a hard stop, or a jammed roller.
 
-- **kP** — how aggressively the motor corrects error. Start here and increase until the motor responds quickly without oscillating.
-- **kI** — corrects for steady-state error that kP alone can't eliminate. Usually 0.
-- **kD** — dampens oscillation. Often 0.
-
-```java
-.withPID(5.0, 0.0, 0.0)
-```
-
-### `.withFeedforward(kS, kV, kA)`
-Adds a feedforward term that predicts how much voltage is needed before feedback kicks in.
-
-- **kS** — static friction: minimum voltage to overcome friction (volts)
-- **kV** — velocity gain: volts per rotation-per-second of target speed
-- **kA** — acceleration gain: usually 0
+Stall detection **doesn't stop the motor by itself**. Your code checks `motor.isStalled()` and decides what to do, for example ending a command:
 
 ```java
-.withFeedforward(0.12, 2.75, 0.32)   // typical drive motor values
+coroutine.waitUntil(() -> isAtTarget() || motor.isStalled());
 ```
 
-### `.withStatorCurrentLimit(Amps.of(X))`
-Limits how much current the motor draws from its own windings (stator). Prevents motor damage.
-
-Set to 40–60 A for most mechanisms. Swerve steer motors use a lower limit (~60 A) to prevent brownouts.
-
-```java
-.withStatorCurrentLimit(Amps.of(40.0))
-```
-
-### `.withSupplyCurrentLimit(Amps.of(X))`
-Limits the current drawn from the battery. Use this when you're concerned about brownouts.
-
-```java
-.withSupplyCurrentLimit(Amps.of(20.0))
-```
-
-### `.withVoltageLimits(forwardVolts, reverseVolts)`
-Caps the output voltage. Useful for mechanisms where full voltage would be dangerous.
-
-```java
-.withVoltageLimits(8, -8)   // limit to ±8 V for an arm
-```
-
-### `.withBrake()`
-Enables brake mode — the motor actively resists movement when stopped. Default is coast mode.
-
-Always use brake mode for arms and elevators so they hold position when disabled.
-
-```java
-.withBrake()
-```
-
-### `.withGravity(kG, GravityType.COSINE)` or `.withGravity(kG, GravityType.CONSTANT)`
-Adds a gravity compensation feedforward. The motor applies extra voltage to hold against gravity.
-
-- `COSINE` — for rotating arms. The compensation varies with arm angle (strongest when horizontal).
-- `CONSTANT` — for elevators. The compensation is the same at every height.
-
-```java
-.withGravity(0.1, GravityType.COSINE)    // rotating arm
-.withGravity(0.3, GravityType.CONSTANT)  // elevator
-```
-
-### `.withFeedbackSensor(FeedbackSensorSourceValue.RemoteCANcoder)` + `.withRemoteSensorId(id)`
-Uses a CANcoder as the position sensor instead of the motor's internal encoder. Required for swerve steer motors.
-
-```java
-.withFeedbackSensor(FeedbackSensorSourceValue.RemoteCANcoder)
-.withRemoteSensorId(RobotMap.FL_ENCODER)
-```
-
-### `.withContinuousWrap()`
-Enables continuous wrap-around for position control. Required for swerve steer motors so they can take the shortest path to any angle.
-
-```java
-.withContinuousWrap()
-```
-
-### `.withSensorToMechanismRatio(ratio)`
-Scales sensor readings by a gear ratio. Set to 1.0 when using a CANcoder directly on the output shaft.
-
-```java
-.withSensorToMechanismRatio(1.0)
-```
-
-### `.withSimVelocityRps(rps)`
-Sets how fast the motor moves in simulation (rotations per second). Doesn't affect real hardware. Used so the simulator doesn't show an instantaneous jump to target.
-
-```java
-.withSimVelocityRps(50.0)   // flywheel — spins up fast in sim
-.withSimVelocityRps(0.1)    // arm — moves slowly in sim
-```
+Stall start and end are recorded in the logs.
 
 ---
 
-## Stall detection
+## Advanced: anything CTRE has
 
-Stall detection cuts motor power if the motor is trying to move but can't (e.g., mechanism hit a hard stop). It requires three thresholds to all be true at the same time:
+`MotorConfig` covers what we normally need. For anything else, `withCtreConfig` gives direct access to CTRE's own configuration. It runs **last**, so it overrides everything above it, and you can paste CTRE examples in unchanged:
 
 ```java
-.withStallCurrentThreshold(80.0)         // stator current above this (amps)
-.withStallVelocityThreshold(0.05)        // velocity below this (rotations/sec)
-.withStallTime(0.015)                    // both true for this long (seconds)
+MotorConfig.flywheel()
+    .withPID(0.3, 0.0, 0.0)
+    .withCtreConfig(cfg -> {
+        // straight from CTRE's docs
+        cfg.MotorOutput.PeakForwardDutyCycle = 0.8;
+    })
+    .build();
 ```
 
-Check `motor.isStalled()` in your subsystem to detect and respond to a stall.
+For TalonFXS (Minion) motors, use `.withCtreFxsConfig(cfg -> ...)`.
 
 ---
 
-## Example configs
+## The build checks your configs
 
-### Simple roller (duty cycle)
-```java
-public static final MotorConfig CONFIG =
-    MotorConfig.builder(ControlMode.DUTY_CYCLE)
-        .inverted(false)
-        .withStatorCurrentLimit(Amps.of(40.0))
-        .build();
-```
+`MotorConfigConstantsTest` finds **every** `MotorConfig` in `Constants.java` and checks it on every build, the same way `NodeBoundsTest` checks field positions. The build fails with a plain-English message for mistakes that would otherwise compile and then misbehave on the robot:
 
-### Flywheel (velocity control)
-```java
-public static final MotorConfig CONFIG =
-    MotorConfig.builder(ControlMode.VELOCITY)
-        .inverted(false)
-        .withPID(0.5, 0.0, 0.0)
-        .withFeedforward(0.0, 0.12, 0.0)
-        .withStatorCurrentLimit(Amps.of(80.0))
-        .withSimVelocityRps(50.0)
-        .build();
-```
+| Mistake | Message tells you |
+|---------|-------------------|
+| No or zero supply limit | It's the brownout protection |
+| Sustained supply limit higher than the supply limit | Lower it |
+| Elevator without a drum diameter | Add `.withDrumDiameterMeters(...)` |
+| PID gains on a roller (torque control) | They'd be silently ignored |
+| Torque control without FOC | Needs `.withFOC()` / Phoenix Pro |
+| Gravity compensation on a flywheel | Only works with position control |
 
-### Elevator (position control)
-```java
-public static final MotorConfig CONFIG =
-    MotorConfig.builder(ControlMode.POSITION)
-        .inverted(false)
-        .withPID(5.0, 0.0, 0.0)
-        .withGravity(0.3, GravityType.CONSTANT)
-        .withVoltageLimits(8, -8)
-        .withStatorCurrentLimit(Amps.of(60.0))
-        .withSimVelocityRps(2.0)
-        .withBrake()
-        .build();
-```
+To add a check, add it to `MotorConfig.problems()`.
 
-### Rotating arm (position with cosine gravity comp)
-```java
-public static final MotorConfig CONFIG =
-    MotorConfig.builder(ControlMode.POSITION)
-        .inverted(false)
-        .withPID(0.5, 0.0, 0.0)
-        .withGravity(0.1, GravityType.COSINE)
-        .withVoltageLimits(8, -8)
-        .withStatorCurrentLimit(Amps.of(60.0))
-        .withSimVelocityRps(0.1)
-        .withBrake()
-        .build();
-```
+---
+
+## Without a preset
+
+`MotorConfig.builder(ControlMode.X)` still works for anything that doesn't fit a preset. It starts from CTRE's defaults (120 A stator / 70 A supply). Prefer a preset when one fits.
