@@ -51,7 +51,7 @@ A motor created with `motor(...)` logs all of this under its name, for example `
 | `TemperatureC` | Motor controller temperature | °C |
 | `Faults`, `StickyFaults` | Fault bits; 0 means no faults | bits |
 
-Swerve logs its 8 motors the same way, under `Swerve/FrontLeft/Drive/...`, `Swerve/FrontLeft/Steer/...`, and so on.
+Swerve logs its 8 motors the same way, under `Swerve/FrontLeft/Drive/...`, `Swerve/FrontLeft/Steer/...`, and so on. Swerve also logs `Swerve/Pose`, `Swerve/ModuleStates`, and `Swerve/AccelLimited` (true when the acceleration limits are holding the robot back; see [Swerve Drive](Swerve-Drive#acceleration-limits)).
 
 ### Every command
 

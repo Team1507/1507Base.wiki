@@ -137,6 +137,17 @@ Starting values: drive 80 A stator / 28 A supply, steer 60 A stator / 40 A suppl
 | **How** | Tune once the robot drives well. Revisit `DRIVE_METERS_SCALE` during the season as the tread wears. |
 | **Done when** | Autos arrive where they should, and heading snaps are quick without overshoot. |
 
+### SWERVE-10 · Acceleration limits
+
+| | |
+|---|---|
+| **What** | How fast the drivetrain may speed up, slow down and start turning |
+| **Where** | `SwerveConfig.java`: `SLIP_ACCEL_MPS2`, `TORQUE_ACCEL_MPS2`, `ANGULAR_ACCEL_DEG_PER_S2` |
+| **How** | Start with the values given (Team 340's MK5n robot). Drive hard on carpet: full stick from a stop, sudden reverses, quick spins. Watch for wheel slip, and in the log check `Swerve/AccelLimited`, `Swerve/TotalSupplyCurrent` and `Robot/BatteryVoltage`. Raise a limit if the robot feels sluggish with no slip and healthy voltage. Lower it if the wheels slip or the voltage dips. |
+| **Done when** | The robot responds quickly without wheel slip, and hard driving doesn't pull the battery down toward brownout. |
+
+> 🤖 The test fails if a limit is zero or negative (the robot couldn't move).
+
 ---
 
 ## Logging

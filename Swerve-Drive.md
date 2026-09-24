@@ -113,16 +113,29 @@ In 2026 we lost matches to brownouts. The swerve code limits current in two ways
 
 The supply limits are the main brownout protection. Four drive motors × 28 A = 112 A for driving. Raise them only when match logs show battery voltage staying healthy.
 
+### Acceleration limits
+
+Driving hardest (full stick from a stop, sudden reverses) is when the drive motors pull the most current, and it spins the wheels. So **every** drive command, teleop and auto, goes through three limits first:
+
+| Limit | What it caps | Starting value (Team 340) |
+|-------|--------------|---------------------------|
+| **Slip** | Any change in velocity (speeding up, braking, changing direction), so the wheels keep grip | 15 m/s² |
+| **Torque** | Speeding up, by what the motors can deliver. It shrinks as the robot goes faster. | 10 m/s² from a stop |
+| **Angular** | Change in turning speed | 1830 °/s² |
+
+A full-stick start reaches top speed in about 1.5 s instead of instantly spinning the wheels. The limits work in field directions, so spinning while driving straight isn't slowed down. `stop()` and the X-brake are not limited. `Swerve/AccelLimited` in the log is true when a limit is holding the robot back. The values are in the 1507 additions block of `SwerveConfig.java`, and are tuned in checklist item SWERVE-10.
+
 ---
 
 ## How driving works
 
 The driver's joystick values are converted to a `ChassisVelocities` object (vx, vy, omega) and passed to `swerve.driveCommand()`. The swerve subsystem:
 
-1. Converts the chassis velocities to a speed and angle for each module
-2. Sends a velocity command to each drive motor (with FOC)
-3. Sends a position command to each steer motor. The steer motor uses **FusedCANcoder**, blending the CANcoder with the motor's own fast encoder.
-4. Reads back wheel positions and the gyro for odometry
+1. Applies the acceleration limits (above)
+2. Converts the chassis velocities to a speed and angle for each module
+3. Sends a velocity command to each drive motor (with FOC)
+4. Sends a position command to each steer motor. The steer motor uses **FusedCANcoder**, blending the CANcoder with the motor's own fast encoder.
+5. Reads back wheel positions and the gyro for odometry
 
 ### Field-relative vs robot-relative
 
