@@ -1,35 +1,60 @@
 # 1507Base — Team Warlocks Robot Code Base
 
-Welcome to the 1507Base wiki. This is the skeleton robot project that Team 1507 copies at the start of each season and builds on top of. It contains only the code that stays the same year-to-year: the drivetrain (Swerve), vision (QuestNav), and the core library that powers both.
+Welcome to the 1507Base wiki. **1507Base** is the skeleton robot project Team 1507 copies at the start of every season. It holds only what stays the same year to year: the swerve drivetrain, the base classes every subsystem builds on, and the tools for autos, logging, and motor setup. Each season's robot code starts from here.
+
+> **2027 (SystemCore):** these pages describe the `SystemCore` branch, built on WPILib 2027 for the new NI SystemCore controller. It becomes `main` at kickoff. The full story of what changed from 2026 is in [docs/2027-migration.md](https://github.com/Team1507/1507Base/blob/SystemCore/docs/2027-migration.md).
 
 ---
 
-## What's in this project?
+## Where you work
 
-| Layer | What it is | Do you edit it? |
-|-------|-----------|-----------------|
-| `lib/core/` | Reusable library — motors, logging, swerve math, QuestNav | Rarely. Only if the library itself needs to change. |
-| `robot/subsystems/Swerve.java` | The swerve drivetrain | Only to retune constants in `Constants.java`. |
-| `robot/` (Robot.java, Constants.java, etc.) | The robot brain — bindings, behaviors, auto | Yes — this is where your season's code lives. |
+| Folder | What it is | Who edits it |
+|--------|-----------|--------------|
+| `robot/` | The season's robot: subsystems, OpModes (auto and teleop), `Constants.java` | **Everyone.** This is where season code lives. |
+| `lib/` | The library everything is built on: motor setup, base classes, logging, swerve math | **Leave it alone**, unless you're working on the base code itself. |
 
-Every year you clone this repo, add your new subsystems under `robot/subsystems/`, and wire them up.
+The rule behind it: the library can be complicated, so that the code **you** write in `robot/` stays simple.
 
 ---
 
-## Pages
+## New to the code? Start here
+
+1. **[[Getting Started]]** — install WPILib 2027, clone, build, and run the simulator.
+2. **[[Code Architecture]]** — how the pieces fit together.
+3. **[[Adding a Subsystem]]** — your first mechanism, start to finish.
+4. **[[Motor Configuration]]** — set up a motor from a preset (`arm()`, `flywheel()`, ...).
+5. **[[Button Bindings and Behaviors]]** — hook commands to controller buttons.
+6. **[[Autonomous]]** — write an auto routine.
+
+**Setting up a new season's robot?** Work through the **[[Season Setup Checklist]]** first.
+
+---
+
+## All pages
 
 | Page | What you'll learn |
 |------|-------------------|
-| [[Getting Started]] | How to clone, open in VSCode, and build |
+| [[Getting Started]] | Install, clone, build, simulate, deploy |
 | [[Season Setup Checklist]] | Everything to check on each new robot before writing season code |
-| [[Code Architecture]] | Why the code is split into `lib/core/` and `robot/` |
-| [[Adding a Subsystem]] | Step-by-step: add a new mechanism to the robot |
-| [[Motor Configuration]] | How to set PID, current limits, and control mode |
-| [[Button Bindings and Behaviors]] | How driver controls and multi-subsystem behaviors work |
-| [[Autonomous]] | How to write auto routines using AutoSequence |
-| [[Swerve Drive]] | How the drivetrain works and what to tune |
-| [[QuestNav]] | How the Meta Quest headset gives the robot its position |
-| [[Telemetry and Logging]] | How to read robot data on your laptop |
+| [[Code Architecture]] | How the code is organized and why |
+| [[Adding a Subsystem]] | Step by step: add a new mechanism (Commands v3) |
+| [[Motor Configuration]] | Presets, current limits, gear ratios, and the build-time checks |
+| [[Button Bindings and Behaviors]] | Driver controls, default commands, and multi-subsystem behaviors |
+| [[Autonomous]] | Auto routines with `AutoSequence` |
+| [[Swerve Drive]] | How the drivetrain works, the Tuner X paste zone, and headings |
+| [[QuestNav]] | The Meta Quest headset for field position *(still describes 2026; QuestNav is waiting on a 2027 build)* |
+| [[Telemetry and Logging]] | Reading robot data *(still describes 2026; being rebuilt for 2027)* |
+
+---
+
+## What's new in 2027
+
+- **SystemCore** replaces the roboRIO, with five CAN ports.
+- **OpModes:** each auto routine and teleop mode is its own class, picked from Driver Station drop-downs.
+- **Commands v3:** commands read top to bottom, and every command has a name.
+- **Motor presets:** `MotorConfig.arm()`, `flywheel()`, `roller()`, `elevator()`, `position()`, with supply limits built in to fight brownouts.
+- **Swerve:** SDS MK5n modules, settings pasted straight from Phoenix Tuner X, and driving relative to the driver's side of the field.
+- **The build checks your work:** tests catch bad motor configs, swerve settings, and field positions before you can deploy.
 
 ---
 
@@ -37,17 +62,18 @@ Every year you clone this repo, add your new subsystems under `robot/subsystems/
 
 ```
 src/main/java/org/team1507/
-├── lib/core/          ← season-independent library (don't touch unless you know why)
-│   ├── framework/     ← base robot and subsystem classes
-│   ├── impl/ctre/     ← TalonFX motor abstraction
-│   ├── logging/       ← NetworkTables telemetry
-│   ├── swerve/        ← swerve module math
-│   ├── util/          ← MotorConfig builder, command helpers
-│   └── vision/        ← QuestNav pose estimation
-└── robot/             ← your season's code (edit this)
-    ├── subsystems/    ← Swerve.java (+ add yours here each year)
-    ├── auto/          ← autonomous routines and builder
-    ├── Robot.java     ← subsystem setup, button bindings
-    ├── Constants.java ← all hardware IDs and tuning numbers
-    └── RobotBehaviors.java ← coordinated multi-subsystem actions
+├── robot/                  ← season code (everyone works here)
+│   ├── Constants.java      ← CAN IDs, motor configs, tuning numbers
+│   ├── Robot.java          ← creates subsystems and their default commands
+│   ├── RobotBehaviors.java ← actions that use several subsystems
+│   ├── subsystems/         ← Swerve.java (+ add yours here each year)
+│   ├── teleop/             ← teleop OpModes and their button bindings
+│   └── auto/               ← auto routines, AutoSequence, field positions (Nodes)
+└── lib/core/               ← the library (leave alone unless working on base code)
+    ├── framework/          ← LoggedRobot, Subsystem1507, AutoOpMode
+    ├── impl/ctre/          ← Motor1507 and CTRE motor setup
+    ├── logging/            ← telemetry
+    ├── swerve/             ← swerve module math
+    ├── util/               ← MotorConfig, Alliance
+    └── vision/             ← vision interfaces (QuestNav returns in 2027)
 ```
