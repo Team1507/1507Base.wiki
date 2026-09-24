@@ -22,7 +22,7 @@ Every subsystem extends `Subsystem1507`, which gives you the `log()` method. Cal
 ```java
 @Override
 public void periodic() {
-    log("velocity",      motor.getRotorVelocity());
+    log("velocity",      motor.getRPM());
     log("current",       motor.getStatorCurrent());
     log("targetVelocity", targetRpm / 60.0);
     log("atRPM",         isAtRPM());
@@ -125,7 +125,7 @@ These messages include the subsystem name automatically, so you'll see `[Elevato
 **Log everything you tune.** If you're adjusting PID gains or setpoints, log the error (`target - actual`) so you can see whether your changes are helping.
 
 ```java
-log("positionError", targetRotations - motor.getRotorPosition());
+log("positionError", motor.getTargetPosition() - motor.getPosition());
 ```
 
 **Log state machine states.** If your subsystem has multiple states (STOW, MID, HIGH), log which state it's in so you can verify transitions in AdvantageScope.

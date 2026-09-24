@@ -45,20 +45,16 @@ Add a new inner class for your mechanism's settings, next to `kSwerve` and `kQue
 ```java
 public static final class kIntake {
 
-    // See the Motor Configuration page for every option
-    public static final MotorConfig CONFIG =
-        MotorConfig.builder(ControlMode.DUTY_CYCLE)
-            .inverted(false)
-            .withStatorCurrentLimit(Amps.of(40.0))
-            .withSupplyCurrentLimit(Amps.of(30.0))  // protects the battery (brownouts)
-            .build();
+    // The roller preset: torque control, coast, and current limits that
+    // protect the battery. See the Motor Configuration page for every option.
+    public static final MotorConfig CONFIG = MotorConfig.roller().build();
 
-    public static final double RUN_DUTY  =  0.6;  // 60% power forward
-    public static final double REV_DUTY  = -0.4;  // 40% power reverse
+    public static final double INTAKE_AMPS =  20.0;  // push pieces in with 20 A of torque
+    public static final double EJECT_AMPS  = -15.0;  // push them back out
 }
 ```
 
-> **Tip:** Start with `DUTY_CYCLE` control and moderate current limits. Switch to velocity or torque control later, once you've tested on the real robot.
+> **Why torque for a roller?** Torque control pushes with the same force no matter how loaded the roller gets, like when the hopper fills up. Percent output slows down under load. See [[Motor Configuration]] for the other presets (`flywheel()`, `arm()`, `elevator()`, `position()`).
 
 ---
 
@@ -90,14 +86,14 @@ public class Intake extends Subsystem1507 {
 
     /** Runs the roller forward until interrupted (bind with whileTrue). */
     public Command runCommand() {
-        return runRepeatedly(() -> roller.runDuty(kIntake.RUN_DUTY))
+        return runRepeatedly(() -> roller.runCurrent(kIntake.INTAKE_AMPS))
             .whenCanceled(roller::stop)
             .named("Intake.run");
     }
 
     /** Runs the roller in reverse to eject a piece, until interrupted. */
     public Command reverseCommand() {
-        return runRepeatedly(() -> roller.runDuty(kIntake.REV_DUTY))
+        return runRepeatedly(() -> roller.runCurrent(kIntake.EJECT_AMPS))
             .whenCanceled(roller::stop)
             .named("Intake.reverse");
     }
@@ -118,7 +114,7 @@ public class Intake extends Subsystem1507 {
     @Override
     public void periodic() {
         roller.refresh();   // read the motor's latest values from CAN
-        log("Velocity", roller.getRotorVelocity());
+        log("RPM",     roller.getRPM());
         log("Current",  roller.getStatorCurrent());
     }
 }
@@ -141,7 +137,7 @@ A command with steps reads top to bottom:
 ```java
 public Command pulseCommand() {
     return run(coroutine -> {
-        roller.runDuty(kIntake.RUN_DUTY);   // start
+        roller.runCurrent(kIntake.INTAKE_AMPS);   // start
         coroutine.wait(Seconds.of(0.5));    // wait half a second
         roller.stop();                      // stop, and the command finishes
     })
@@ -255,7 +251,7 @@ See [[Autonomous]] for more.
 2. Fix any compile errors. They point exactly to what's missing.
 3. Deploy to the robot, select the **Driver** teleop OpMode, and enable.
 4. Press the button you bound and check that the motor spins.
-5. Open AdvantageScope and check that `Intake/Velocity` is reporting.
+5. Open AdvantageScope and check that `Intake/RPM` is reporting.
 
 ---
 
@@ -270,4 +266,4 @@ See [[Autonomous]] for more.
 | Button does nothing | Is the binding in the OpMode that's selected on the Driver Station? |
 | Motor keeps running after the button is released | Use `.whileTrue` (not `.onTrue`) for `runRepeatedly` commands, and add `.whenCanceled(motor::stop)`. |
 | `NullPointerException` at startup | You forgot to create the subsystem in `Robot()`, or to add it to `AutoBuilder.init()`. |
-| Robot browns out when the mechanism runs | Lower the supply current limit in the config, or the duty cycle. |
+| Robot browns out when the mechanism runs | Lower the supply current limit in the config, or the current you ask for. |

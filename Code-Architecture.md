@@ -101,7 +101,7 @@ public class MyMechanism extends Subsystem1507 {
 
     // One command per "thing the robot can do" with this mechanism
     public Command runCommand() {
-        return runRepeatedly(() -> motor.runDuty(0.5))
+        return runRepeatedly(() -> motor.runPercent(0.5))
             .whenCanceled(motor::stop)
             .named("MyMechanism.run");
     }
@@ -120,7 +120,7 @@ public class MyMechanism extends Subsystem1507 {
     @Override
     public void periodic() {
         // Runs every loop, before commands. Log values for debugging.
-        log("Velocity", motor.getRotorVelocity());
+        log("RPM", motor.getRPM());
     }
 }
 ```
