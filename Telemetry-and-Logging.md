@@ -131,6 +131,18 @@ In AdvantageScope, **File → Export Data** saves the log as a CSV. You can choo
 
 ---
 
+## At competition
+
+On the field, every robot shares limited network bandwidth. The robot only sends a value to a dashboard that **asks** for it, so what matters is what the dashboards ask for:
+
+- **Elastic:** only the values on its layout are sent. Keep the match layout to what the drivers need.
+- **AdvantageScope live:** set **Preferences → Live Mode → Low Bandwidth** (the default). It then asks only for the fields on screen. For matches, use a saved layout with just a field view of `Swerve/Pose` (and `Robot/BatteryVoltage` if you like), so nobody builds one in the queue.
+- **Never use Live Mode → Logging on the field.** It asks for every value the robot logs. Use it in the pits and on the practice field only.
+
+Everything is still in the match log on the USB drive, so nothing is lost by not watching it live.
+
+---
+
 ## Warnings and faults
 
 `Subsystem1507` can show a problem on the dashboard and in the Driver Station:
