@@ -44,12 +44,10 @@ lib/core/
 │   └── AutoOpMode.java        ← base class for @Autonomous routines
 ├── impl/ctre/
 │   ├── Motor1507.java         ← unified TalonFX/TalonFXS motor wrapper
-│   ├── CtreMotorConfigurator.java  ← applies MotorConfig to real hardware
-│   └── CtreMotorSignals.java  ← bundles CAN signals for efficient reading
+│   └── CtreMotorConfigurator.java  ← applies MotorConfig to real hardware
 ├── logging/
-│   ├── Telemetry.java         ← central NT publisher
-│   ├── InputField.java        ← rate-limited sensor field
-│   └── TelemetryRate.java     ← FAST / NORMAL / SLOW enums
+│   ├── RobotHealthLog.java    ← battery, brownout, loop time, CAN buses, PDH
+│   └── CommandLog.java        ← every command start/end, and each subsystem's current command
 ├── swerve/
 │   └── SwerveModule1507.java  ← one swerve module (drive + steer + encoder)
 ├── util/

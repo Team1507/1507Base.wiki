@@ -43,7 +43,7 @@ The rule behind it: the library can be complicated, so that the code **you** wri
 | [[Autonomous]] | Auto routines with `AutoSequence` |
 | [[Swerve Drive]] | How the drivetrain works, the Tuner X paste zone, and headings |
 | [[QuestNav]] | The Meta Quest headset for field position *(still describes 2026; QuestNav is waiting on a 2027 build)* |
-| [[Telemetry and Logging]] | Reading robot data *(still describes 2026; being rebuilt for 2027)* |
+| [[Telemetry and Logging]] | What the match log records, and how to track down a brownout or loop overrun |
 
 ---
 
@@ -54,6 +54,7 @@ The rule behind it: the library can be complicated, so that the code **you** wri
 - **Commands v3:** commands read top to bottom, and every command has a name.
 - **Motor presets:** `MotorConfig.arm()`, `flywheel()`, `roller()`, `elevator()`, `position()`, with supply limits built in to fight brownouts.
 - **Swerve:** SDS MK5n modules, settings pasted straight from Phoenix Tuner X, and driving relative to the driver's side of the field.
+- **Logging for brownouts:** every motor, battery voltage, PDH currents, CAN load and every command start/end are logged automatically. See [[Telemetry and Logging]].
 - **The build checks your work:** tests catch bad motor configs, swerve settings, and field positions before you can deploy.
 
 ---
@@ -72,7 +73,7 @@ src/main/java/org/team1507/
 └── lib/core/               ← the library (leave alone unless working on base code)
     ├── framework/          ← LoggedRobot, Subsystem1507, AutoOpMode
     ├── impl/ctre/          ← Motor1507 and CTRE motor setup
-    ├── logging/            ← telemetry
+    ├── logging/            ← robot health and command logs
     ├── swerve/             ← swerve module math
     ├── util/               ← MotorConfig, Alliance
     └── vision/             ← vision interfaces (QuestNav returns in 2027)

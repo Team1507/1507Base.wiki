@@ -109,7 +109,7 @@ Put the robot on blocks, deploy, open AdvantageScope, and enable in teleop.
 | **What** | Drive and steer PID and feedforward |
 | **Where** | `SwerveConfig.java`: `driveGains`, `steerGains` |
 | **How** | Run SysId on the drive motors. Enter gains in **volts per motor rotation per second**, not per meter per second. |
-| **Done when** | The robot tracks commanded speed within a few percent in AdvantageScope (`Swerve/<Module>/Drive/TargetMps` vs. `Swerve/ModuleStates`). Steering settles without oscillating. |
+| **Done when** | The robot tracks commanded speed within a few percent in AdvantageScope (`Swerve/<Module>/Drive/TargetRPM` vs. `Swerve/<Module>/Drive/RPM`). Steering settles without oscillating (`Steer/TargetPositionDeg` vs. `Steer/PositionDeg`). |
 
 Starting values (from Team 340's MK5n robot): drive kP 0.25, kV 0.125; steer kP 100, kD 0.2.
 
@@ -139,6 +139,39 @@ Starting values: drive 80 A stator / 28 A supply, steer 60 A stator / 40 A suppl
 
 ---
 
+## Logging
+
+The robot logs everything needed to diagnose a brownout (see [Telemetry and Logging](Telemetry-and-Logging)). These items make sure the log is complete and that you can get it off the robot.
+
+### LOGGING-1 · PDH CAN port
+
+| | |
+|---|---|
+| **What** | Which SystemCore CAN port the power distribution hub (PDH) is wired to |
+| **Where** | `Constants.java`: `PDH_CAN_PORT` |
+| **How** | Follow the PDH's CAN wire back to SystemCore. The PDH must keep its default CAN ID, **1** (check in the REV Hardware Client). |
+| **Done when** | In AdvantageScope, `PDH/Voltage` matches the battery and `PDH/Current` changes when a mechanism runs. |
+
+### LOGGING-2 · Logs reach a USB drive
+
+| | |
+|---|---|
+| **What** | A USB drive in SystemCore, so every match log is easy to collect |
+| **Where** | On the robot (no code) |
+| **How** | Plug a USB drive into SystemCore, enable the robot for a few seconds, and disable. |
+| **Done when** | The drive has a `logs/` folder with a new `.wpilog` file that opens in AdvantageScope and shows `Robot/BatteryVoltage`. |
+
+### LOGGING-3 · Loop time and CAN load on the real robot
+
+| | |
+|---|---|
+| **What** | Whether the code keeps up with the 20 ms loop, and how full each CAN bus is, once all mechanisms are on the robot |
+| **Where** | In the log: `Robot/LoopPeriodMs`, `Robot/RobotPeriodicMs`, each `<Subsystem>/PeriodicMs`, `Robot/CAN/<port>/Utilization` |
+| **How** | Drive and run every mechanism for a minute, then open the log. |
+| **Done when** | `LoopPeriodMs` stays near 20 and `RobotPeriodicMs` well under 20. Each bus stays below about 0.8 (80% full). If one is higher, move mechanisms to another CAN port. |
+
+---
+
 ## Other areas
 
-To be added as each area is reviewed for 2027: field and autonomous (field dimensions, nodes, alliance flip), vision (QuestNav mount position), project setup (team number, WPILib year, vendor libraries), and logging.
+To be added as each area is reviewed for 2027: field and autonomous (field dimensions, nodes, alliance flip), vision (QuestNav mount position), and project setup (team number, WPILib year, vendor libraries).

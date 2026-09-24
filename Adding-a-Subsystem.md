@@ -124,7 +124,7 @@ public class Intake extends Subsystem1507 {
 
 - the motor's latest values are read from CAN before `periodic()` runs, so every getter is fresh;
 - in the simulator, the motor moves toward whatever you told it to do;
-- the subsystem's total battery current is logged as `Intake/TotalSupplyCurrent` (for finding brownouts).
+- every motor signal is logged (`Intake/Roller/SupplyCurrent`, `.../RPM`, `.../Stalled`, and more), plus the subsystem's total battery current as `Intake/TotalSupplyCurrent` and the command using it as `Intake/Command`. See [Telemetry and Logging](Telemetry-and-Logging).
 
 You don't write any of that. (In 2026, every subsystem had to do it by hand, and forgetting the refresh meant the motor's values never changed.)
 

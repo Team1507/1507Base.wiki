@@ -1,144 +1,154 @@
 # Telemetry and Logging
 
-Telemetry means sending data from the robot to your laptop so you can see what's happening in real time. This page explains how to log values from your subsystems and how to view them.
+The robot records almost everything to a **match log** automatically. After a match you can open that log and see what happened: what every motor was doing, how the battery held up, and which commands were running. This page explains what's logged, how to add your own values, and how to read a log.
+
+> **Applies to the `SystemCore` branch** (WPILib 2027). It becomes `main` at kickoff.
 
 ---
 
-## The two tools
+## Why this matters
 
-| Tool | What it is | Use it for |
-|------|-----------|------------|
-| **AdvantageScope** | Desktop app that reads robot log files and live NetworkTables | Graphing sensor data, replaying matches, debugging |
-| **Elastic** | Dashboard app (replacement for Shuffleboard) | Displaying robot status, running commands from the DS |
+In 2026 we lost matches to **brownouts**: the battery voltage dropped so low that the robot shut its motors off. Our logs couldn't tell us why. They had no battery voltage, no per-mechanism current, and no record of which commands were running.
 
-Download AdvantageScope from [github.com/Mechanical-Advantage/AdvantageScope](https://github.com/Mechanical-Advantage/AdvantageScope/releases).
+The 2027 base logs all of that every loop, with **no logging code in your subsystem**.
 
 ---
 
-## Logging values from a subsystem
+## What's logged automatically
 
-Every subsystem extends `Subsystem1507`, which gives you the `log()` method. Call it inside `periodic()` to publish data every loop.
+| Where in the log | What | How often |
+|---|---|---|
+| `Robot/BatteryVoltage`, `Robot/BrownedOut` | Battery voltage, and whether the robot is browning out | every loop |
+| `Robot/MotorSupplyCurrent` | Every motor's battery current, added up | every loop |
+| `Robot/LoopPeriodMs` | Time between loops. 20 is on time; more means a **loop overrun** | every loop |
+| `Robot/RobotPeriodicMs` | How long our code took this loop | every loop |
+| `Robot/CAN/CAN_S0/Utilization` (S0–S4) | How full each CAN bus is (0 to 1), plus error counts | 10 Hz |
+| `Robot/CPUTempC`, `Robot/CommsDisableCount` | SystemCore temperature; times the robot lost the Driver Station | 1 Hz |
+| `PDH/Current`, `PDH/TotalCurrent`, `PDH/Voltage` | Current on **every PDH channel** | every loop |
+| `<Subsystem>/TotalSupplyCurrent` | That subsystem's motors, added up | every loop |
+| `<Subsystem>/Command` | The command using the subsystem right now | when it changes |
+| `<Subsystem>/PeriodicMs` | How long that subsystem's `periodic()` took | every loop |
+| `<Subsystem>/<Motor>/...` | Every motor signal (below) | every loop |
+| `Commands/Events` | Every command start and end (below) | when it happens |
+| `DS:...` | Joysticks, enabled/disabled, auto/teleop, match number | when it changes |
+| `console` | Everything the robot program printed (on the robot only) | when it happens |
+
+### Every motor
+
+A motor created with `motor(...)` logs all of this under its name, for example `Intake/Roller/SupplyCurrent`:
+
+| Name | What | Units |
+|---|---|---|
+| `PositionDeg`, `RPM` | Output-shaft position and speed (after the gear ratio) | degrees, RPM |
+| `SupplyCurrent` | Current from the **battery**. Brownouts come from this. | A |
+| `StatorCurrent`, `TorqueCurrent` | Current in the motor (roughly torque) | A |
+| `SupplyVoltage` | Battery voltage **at this motor**. It sags when the battery is working hard. | V |
+| `MotorVoltage`, `DutyCycle` | What the motor controller is applying | V, −1 to 1 |
+| `RotorPositionRot`, `RotorRPM` | The motor itself, before the gearbox | rotations, RPM |
+| `TargetPositionDeg`, `TargetRPM` | What the motor was told to do (empty when it has no target) | degrees, RPM |
+| `ClosedLoopTarget`, `ClosedLoopError` | The motor controller's own view of target and error | CTRE units |
+| `Stalled` | Stall detection (see [Motor Configuration](Motor-Configuration#stall-detection)) | true/false |
+| `TemperatureC` | Motor controller temperature | °C |
+| `Faults`, `StickyFaults` | Fault bits; 0 means no faults | bits |
+
+Swerve logs its 8 motors the same way, under `Swerve/FrontLeft/Drive/...`, `Swerve/FrontLeft/Steer/...`, and so on.
+
+### Every command
+
+`Commands/Events` gets one line each time a command starts or stops:
+
+```
+START DriverTeleop.drive
+START Intake.run
+INTERRUPTED Intake.run by Intake.eject
+END Arm.moveTo
+CANCELED Auto
+ERROR Arm.moveTo: java.lang.NullPointerException ...
+```
+
+This is why every command needs a clear `.named("Subsystem.action")`. The name is how you find it in the log.
+
+---
+
+## Logging your own values
+
+Every subsystem has `log(...)`. Call it in `periodic()`:
 
 ```java
 @Override
 public void periodic() {
-    log("velocity",      motor.getRPM());
-    log("current",       motor.getStatorCurrent());
-    log("targetVelocity", targetRpm / 60.0);
-    log("atRPM",         isAtRPM());
+    log("AngleDegrees", getAngle());           // a number
+    log("HasPiece",     hasPiece());           // true/false
+    log("State",        state.name());         // text, e.g. "INTAKING"
+    log("TargetPose",   targetPose);           // a Pose2d: AdvantageScope draws it on the field
 }
 ```
 
-The `key()` method builds the full NetworkTables path for you. A subsystem named `"Shooter"` with a field called `"velocity"` publishes to `/Shooter/velocity`.
+Each value lands under the subsystem's name: `Intake/AngleDegrees`. **Don't** log motor values yourself; they're already logged.
 
-### Log types supported
+A value that hasn't changed since the last loop isn't written again, so logging something that rarely changes costs almost nothing.
+
+---
+
+## Where the log file goes
+
+| Where the code runs | Log location |
+|---|---|
+| Robot, **USB drive plugged into SystemCore** | `logs/` on the USB drive |
+| Robot, no USB drive | `/home/systemcore/logs/` on SystemCore |
+| Simulator | `logs/` in the project folder |
+
+**Use a USB drive at competition.** It's the easiest way to get logs off the robot, and it keeps SystemCore's storage from filling up. Files are named with the date and, at an event, the match number.
+
+The same values are also live on NetworkTables under `/Telemetry/...` while the robot runs.
+
+---
+
+## Reading a log in AdvantageScope
+
+Use the **2027** version of AdvantageScope. The 2026 version can't read some 2027 data (swerve module states, for example).
+
+**Live:** set the team number (1507) in AdvantageScope's preferences, then **File → Connect to Robot**. Values are under `Telemetry`.
+
+**After a match:** **File → Open Log** and pick the `.wpilog` file.
+
+### Investigating a brownout
+
+1. Graph `Robot/BatteryVoltage`, and look for where it dips. `Robot/BrownedOut` turns true at the worst point.
+2. At that moment, graph each `<Subsystem>/TotalSupplyCurrent`. The biggest one is your suspect. (`PDH/Current` shows every channel, if you need more detail.)
+3. Look at `<Subsystem>/Command` and `Commands/Events` to see **what the robot was doing**: which command was running, and whether the driver had just pressed something.
+4. Graph that subsystem's motors' `SupplyCurrent` and `Stalled`. A stalled mechanism pulling full current for seconds is the classic cause.
+
+The fix is usually a lower supply current limit on that mechanism (see [Motor Configuration](Motor-Configuration#why-every-preset-has-a-supply-limit)).
+
+### Investigating a loop overrun
+
+Graph `Robot/LoopPeriodMs`. Anything well above 20 is an overrun. Then graph each `<Subsystem>/PeriodicMs` to find which subsystem was slow.
+
+### Sharing a log with Claude (or anyone)
+
+In AdvantageScope, **File → Export Data** saves the log as a CSV. You can choose which fields to include. A CSV can be read by Claude, a spreadsheet, or a script.
+
+---
+
+## Warnings and faults
+
+`Subsystem1507` can show a problem on the dashboard and in the Driver Station:
 
 ```java
-log("myDouble",  3.14);           // double
-log("myBool",    true);           // boolean
-log("myString",  "hello");        // String
-log("myPose",    swerve.getPose()); // Pose2d — shows up on field visualization
+warnIf(!sensorConnected(), "Beam break unplugged");   // yellow while it's true, clears itself
+faultIf(motor.isStalled(), "Arm stalled");             // red while it's true
+warn("Pose reset failed");                              // one-time, yellow
 ```
 
----
-
-## Motor telemetry (automatic)
-
-`Motor1507` automatically logs six fields for every motor, so you don't need to add them manually:
-
-| Field | What it is |
-|-------|-----------|
-| `Position` | Motor shaft rotations |
-| `Velocity` | Rotations per second |
-| `SupplyCurrent` | Current drawn from the battery (amps) |
-| `StatorCurrent` | Current in the motor windings (amps) |
-| `Voltage` | Voltage applied to the motor |
-| `Temperature` | Motor temperature (°C) |
-
-These are published under the motor's name. For a motor created as:
-
-```java
-new Motor1507("Shooter/Flywheel", Motor1507.Type.FX, RobotMap.SHOOTER, CONFIG)
-```
-
-The telemetry paths are:
-- `/Shooter/Flywheel/Position`
-- `/Shooter/Flywheel/Velocity`
-- `/Shooter/Flywheel/StatorCurrent`
-- etc.
-
----
-
-## Telemetry update rates
-
-Fields are published at three rates to keep CAN bus and NetworkTables traffic manageable:
-
-| Rate | Frequency | Use for |
-|------|-----------|---------|
-| `FAST` | 50 Hz (every 20 ms) | Time-critical feedback: position, velocity, current |
-| `NORMAL` | 10 Hz (every 100 ms) | General status: setpoints, state machine values |
-| `SLOW` | 2 Hz (every 500 ms) | Slowly-changing values: temperature, mode |
-
-Motor1507 publishes position and velocity at FAST, current and voltage at NORMAL, and temperature at SLOW.
-
----
-
-## Viewing data in AdvantageScope
-
-### Live (connected to robot)
-
-1. Open AdvantageScope
-2. Click `File → Connect to Robot`
-3. Enter your robot's IP address (usually `10.15.7.2` for Team 1507)
-4. In the left panel, you'll see all published NetworkTables fields
-5. Drag a field onto the graph to plot it over time
-
-### From a log file (after a match)
-
-The robot automatically saves `.wpilog` files to `/home/lvuser/logs/` on the roboRIO.
-
-1. Connect to the robot over USB or Wi-Fi
-2. Open AdvantageScope → `File → Open Log`
-3. Navigate to the log file from the session you want to replay
-4. All logged values are available to graph and replay
-
----
-
-## Warning and fault messages
-
-`Subsystem1507` provides `warn()` and `fault()` for reporting problems to the Driver Station console:
-
-```java
-// Shows yellow warning in Driver Station
-warn("Elevator motor temperature is high: " + motor.getDeviceTemp());
-
-// Shows red error in Driver Station
-fault("Elevator stall detected — check mechanism");
-```
-
-These messages include the subsystem name automatically, so you'll see `[Elevator] Elevator stall detected — check mechanism` in the console.
+Messages include the subsystem name, for example `[Arm] Arm stalled`. Alerts are also recorded in the log.
 
 ---
 
 ## Practical tips
 
-**Log everything you tune.** If you're adjusting PID gains or setpoints, log the error (`target - actual`) so you can see whether your changes are helping.
+**Log what you're tuning.** When you adjust gains, compare the motor's `TargetPositionDeg` or `TargetRPM` against `PositionDeg` or `RPM`. They're already logged, so there's nothing to add.
 
-```java
-log("positionError", motor.getTargetPosition() - motor.getPosition());
-```
+**Log state machine states.** `log("State", state.name())` lets you check the state changes in AdvantageScope.
 
-**Log state machine states.** If your subsystem has multiple states (STOW, MID, HIGH), log which state it's in so you can verify transitions in AdvantageScope.
-
-```java
-log("state", currentState.name());
-```
-
-**Use the field visualization.** If you log any `Pose2d` values, AdvantageScope can show them on a field diagram. This makes autonomous tuning much easier.
-
-```java
-// In Swerve.java periodic():
-log("pose", getPose());   // shows robot on field in AdvantageScope
-```
-
-**Check stator current for mechanism health.** If a motor's stator current spikes unexpectedly, the mechanism may be binding or hitting a hard stop. Logging current is cheap and very useful for diagnosing mechanical problems.
+**Check `Stalled` and `StatorCurrent` for mechanism health.** A current spike that doesn't match a command usually means the mechanism is binding or hitting a hard stop.
