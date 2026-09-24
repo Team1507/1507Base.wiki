@@ -65,7 +65,8 @@ robot/
 ├── Constants.java             ← hardware IDs and tuning numbers
 ├── RobotBehaviors.java        ← multi-subsystem coordinated actions
 ├── subsystems/
-│   └── Swerve.java            ← drivetrain subsystem (+ the Tuner X paste zone)
+│   ├── Swerve.java            ← drivetrain: odometry, driving, swerve commands
+│   └── SwerveConfig.java      ← drivetrain hardware: the Tuner X paste zone, motor configs, build checks
 ├── teleop/
 │   └── DriverTeleop.java      ← @Teleop OpMode: joystick driving + button bindings
 └── auto/
@@ -158,7 +159,7 @@ Physical hardware (motors, encoders, IMU)
 
 Hardware IDs (CAN IDs, USB ports) and tuning numbers (PID gains, setpoints, speeds) live in `Constants.java`. Nothing is hardcoded inside a subsystem.
 
-The one exception is the swerve drivetrain: its hardware settings live in the Tuner X paste zone at the top of `Swerve.java`, so they can be pasted straight from Phoenix Tuner X. See [[Swerve Drive]].
+The one exception is the swerve drivetrain: its hardware settings live in the Tuner X paste zone at the top of `SwerveConfig.java`, so they can be pasted straight from Phoenix Tuner X. See [[Swerve Drive]].
 
 This means:
 - You can change a CAN ID in one place without hunting through ten files

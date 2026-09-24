@@ -77,7 +77,7 @@ If you add a new subsystem that auto routines need, add it to `AutoBuilder` foll
 | Method | What it does |
 |--------|-------------|
 | `resetPose(pose)` | Sets the robot's known position on the field. Call this first in every routine. Auto-flips for Red alliance. |
-| `driveForwardMeters(distance, stopAtEnd)` | Drives straight forward a fixed distance. Speed from the preceding modifier, or full speed if none. |
+| `driveForwardMeters(distance, stopAtEnd)` | Drives straight forward a fixed distance. Speed from the preceding modifier, or full speed if none. Gives up if the robot stalls. |
 | `driveToPoint(pose, stopAtEnd)` | Drives to a field position, slowing down near it. Gives up if the robot stalls. Auto-flips for Red alliance. |
 | `driveTo(pose)` | Shortcut for `driveToPoint(pose, true)`: drives to a pose and always stops. |
 | `moveThrough(waypoint, passRadius)` | Passes through a waypoint at full speed without stopping. Finishes when within `passRadius` meters. Auto-flips for Red alliance. |

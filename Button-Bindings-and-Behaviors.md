@@ -91,8 +91,8 @@ robot.swerve.setDefaultCommand(
         // Sticks are driver-relative: pushing forward always moves the robot
         // away from the driver, on either alliance.
         return new ChassisVelocities(
-            x   * Swerve.MAX_SPEED,
-            y   * Swerve.MAX_SPEED,
+            x   * SwerveConfig.MAX_SPEED,
+            y   * SwerveConfig.MAX_SPEED,
             rot * DRIVER_MAX_ROTATION
         ).toRobotRelative(robot.swerve.getDriverRelativeHeading());
     })

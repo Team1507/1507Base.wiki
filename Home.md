@@ -66,7 +66,7 @@ src/main/java/org/team1507/
 │   ├── Constants.java      ← CAN IDs, motor configs, tuning numbers
 │   ├── Robot.java          ← creates subsystems and their default commands
 │   ├── RobotBehaviors.java ← actions that use several subsystems
-│   ├── subsystems/         ← Swerve.java (+ add yours here each year)
+│   ├── subsystems/         ← Swerve.java + SwerveConfig.java (+ add yours here each year)
 │   ├── teleop/             ← teleop OpModes and their button bindings
 │   └── auto/               ← auto routines, AutoSequence, field positions (Nodes)
 └── lib/core/               ← the library (leave alone unless working on base code)

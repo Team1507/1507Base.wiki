@@ -34,12 +34,12 @@ Each module has three components:
 
 | What | File | Why there |
 |------|------|-----------|
-| CAN IDs, encoder offsets, gear ratios, wheel size, gains, module positions | `Swerve.java`: **paste zone** (`TunerConstants`) | Copied straight from Tuner X's generated code |
-| Supply current limits, FOC on/off | `Swerve.java`: **1507 additions** | Tuner X doesn't generate these; pasting never overwrites them |
+| CAN IDs, encoder offsets, gear ratios, wheel size, gains, module positions | `SwerveConfig.java`: **paste zone** (`TunerConstants`) | Copied straight from Tuner X's generated code |
+| Supply current limits, FOC on/off | `SwerveConfig.java`: **1507 additions** | Tuner X doesn't generate these; pasting never overwrites them |
 | Which CAN port the drivetrain is on | `Constants.java`: `CAN_BUS` | Part of the robot's wiring map |
 | Driving and auto tuning knobs | `Constants.java`: `kSwerve.kTuning` | Adjusted while tuning and at events |
 
-The rule of thumb: **`Constants.java` is the robot's map plus the knobs you turn at events.** Facts about the swerve hardware live in `Swerve.java`, because they only change when the hardware changes.
+The rule of thumb: **`Constants.java` is the robot's map plus the knobs you turn at events.** Facts about the swerve hardware live in `SwerveConfig.java`, because they only change when the hardware changes. How the drivetrain drives (odometry and commands) lives in `Swerve.java`.
 
 ---
 
@@ -47,11 +47,11 @@ The rule of thumb: **`Constants.java` is the robot's map plus the knobs you turn
 
 CTRE's **Phoenix Tuner X** has a swerve project generator. It walks you through the real robot (CAN IDs, encoder offsets, directions) and produces a `TunerConstants.java` file. We don't use CTRE's generated drivetrain, because we run our own swerve code for more control over the data. But we *do* use its numbers.
 
-The top of `Swerve.java` has a nested class named `TunerConstants`. Its fields have **the same names, types and units** as the generated file, so values copy straight across:
+The top of `SwerveConfig.java` has a nested class named `TunerConstants`. Its fields have **the same names, types and units** as the generated file, so values copy straight across:
 
 1. Run the generator in Tuner X and open the generated `TunerConstants.java`.
 2. Copy from `private static final Slot0Configs steerGains` down to the last module's `kBackRightYPos` line.
-3. Paste it over the matching lines in `Swerve.java`.
+3. Paste it over the matching lines in `SwerveConfig.java`.
 4. **Don't paste** these generator lines (we don't use them): `kCANBus`, `DrivetrainConstants`, `ConstantCreator`, the `FrontLeft`/`FrontRight`/… `SwerveModuleConstants` objects, `createDrivetrain()`, and the `TunerSwerveDrivetrain` class.
 5. **Keep tuned gains.** If `steerGains`/`driveGains` were already tuned with SysId, don't paste the generator's defaults over them.
 6. Build (`Ctrl+Shift+P → WPILib: Build Robot Code`).
@@ -73,7 +73,7 @@ Two layers catch a bad paste:
 | Each module in the right corner | Modules in the wrong order (kinematics expects FL, FR, BL, BR) |
 | Supply limits positive and below slip current | Missing brownout protection |
 
-To add a check, add it to `Swerve.configProblems()`.
+To add a check, add it to `SwerveConfig.configProblems()`.
 
 ### Units (these must match CTRE's)
 
@@ -162,7 +162,7 @@ The default drive mode is **driver-relative** (often called field-oriented): pus
 | `driveToPoint(target, velocity, stopAtEnd)` | Drives to a field pose using APF deceleration, with stall detection. |
 | `moveThroughPose(target, maxSpeed, maxAngular, passRadius)` | Passes through a waypoint at constant speed. Finishes when within `passRadius` meters. |
 | `moveThroughPose(target, maxSpeed, maxAngular)` | Same, using the default pass radius (`MOVE_THROUGH_DEFAULT_RADIUS` in `kTuning`). |
-| `driveForwardMeters(distance, velocity, stopAtEnd)` | Drives straight forward a fixed distance along the robot's current heading. |
+| `driveForwardMeters(distance, velocity, stopAtEnd)` | Drives straight forward a fixed distance along the robot's current heading, with the same stall detection as `driveToPoint`. |
 
 ---
 
@@ -181,8 +181,8 @@ Bind it with `.whileTrue()` so it cancels when the button is released and contro
 driver.rightStick()
     .whileTrue(swerve.maintainHeadingToTarget(
         () -> new Pose2d(4.0, 4.1, Rotation2d.ZERO),   // the target's field position
-        () -> MathUtil.applyDeadband(-driver.getLeftY(), DRIVER_DEADBAND) * Swerve.MAX_SPEED,
-        () -> MathUtil.applyDeadband(-driver.getLeftX(), DRIVER_DEADBAND) * Swerve.MAX_SPEED
+        () -> MathUtil.applyDeadband(-driver.getLeftY(), DRIVER_DEADBAND) * SwerveConfig.MAX_SPEED,
+        () -> MathUtil.applyDeadband(-driver.getLeftX(), DRIVER_DEADBAND) * SwerveConfig.MAX_SPEED
     ));
 ```
 

@@ -34,7 +34,7 @@ public static final class RobotMap {
 }
 ```
 
-> Drivetrain IDs (1–12) and the Pigeon 2 (30) live in `Swerve.java`. Don't reuse them.
+> Drivetrain IDs (1–12) and the Pigeon 2 (30) live in `SwerveConfig.java`. Don't reuse them.
 
 ---
 

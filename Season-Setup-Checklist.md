@@ -23,7 +23,7 @@ A few items (marked 🤖) are also checked automatically by `SwerveConfigTest`, 
 
 ## Swerve
 
-Most swerve settings come from the **Tuner X swerve project generator**. They go into the **paste zone** at the top of `robot/subsystems/Swerve.java`. That paste zone uses the same names and units as CTRE's generated `TunerConstants.java`, so values copy straight across. See [Swerve Drive](Swerve-Drive#the-tuner-x-paste-zone) for exactly which lines to copy.
+Most swerve settings come from the **Tuner X swerve project generator**. They go into the **paste zone** at the top of `robot/subsystems/SwerveConfig.java`. That paste zone uses the same names and units as CTRE's generated `TunerConstants.java`, so values copy straight across. See [Swerve Drive](Swerve-Drive#the-tuner-x-paste-zone) for exactly which lines to copy.
 
 > Pasting replaces the `TODO(SEASON SWERVE-...)` lines inside the paste zone. That's expected: the paste is how those items get done. The full item list also sits in the comment right above the paste zone, which pasting doesn't touch.
 
@@ -34,7 +34,7 @@ Most swerve settings come from the **Tuner X swerve project generator**. They go
 | | |
 |---|---|
 | **What** | Module type, drive motor, steer motor, and whether they are Phoenix Pro licensed |
-| **Where** | `Swerve.java`: `TunerConstants` header comment, `kSteerFeedbackType`, `USE_FOC`, `KRAKEN_X60_FOC_FREE_RPS` |
+| **Where** | `SwerveConfig.java`: `TunerConstants` header comment, `kSteerFeedbackType`, `USE_FOC`, `KRAKEN_X60_FOC_FREE_RPS` |
 | **How** | Look at the robot. In Tuner X, check the license status of every drive and steer motor. |
 | **Done when** | The header comment names the right hardware. `USE_FOC` is `true` only if **all 8** motors are Pro-licensed. `kSteerFeedbackType` is `FusedCANcoder` only with Pro. |
 
@@ -56,7 +56,7 @@ Current hardware (2027): SDS MK5n, Kraken X60 drive, Kraken X44 steer, Phoenix P
 | | |
 |---|---|
 | **What** | CAN IDs, CANcoder offsets, motor/encoder inversions, module positions, Pigeon 2 ID |
-| **Where** | `Swerve.java`: the paste zone (`TunerConstants` class) |
+| **Where** | `SwerveConfig.java`: the paste zone (`TunerConstants` class) |
 | **How** | In Tuner X, open **Mechanisms → Swerve Project Generator** and follow the wizard on the real robot. It sets CAN IDs, measures encoder offsets (with the bevel gears all facing the same way), and checks directions. Generate the project, open its `TunerConstants.java`, and paste the constants block as described in [Swerve Drive](Swerve-Drive#the-tuner-x-paste-zone). |
 | **Done when** | The build passes and the robot drives (see SWERVE-6). |
 
@@ -69,7 +69,7 @@ Current hardware (2027): SDS MK5n, Kraken X60 drive, Kraken X44 steer, Phoenix P
 | | |
 |---|---|
 | **What** | Which drive ratio is installed, and the matching coupling ratio |
-| **Where** | `Swerve.java`: `kDriveGearRatio`, `kCoupleRatio` |
+| **Where** | `SwerveConfig.java`: `kDriveGearRatio`, `kCoupleRatio` |
 | **How** | MK5n kits ship with three drive ratios. Ask whoever built the modules which one is installed. Pick the matching module preset in the Tuner X generator; it fills in both values. |
 | **Done when** | Both values match the installed gears. |
 
@@ -80,7 +80,7 @@ Current hardware (2027): SDS MK5n, Kraken X60 drive, Kraken X44 steer, Phoenix P
 | | |
 |---|---|
 | **What** | Wheel radius, and the theoretical top speed that follows from it |
-| **Where** | `Swerve.java`: `kWheelRadius`, `kSpeedAt12Volts` |
+| **Where** | `SwerveConfig.java`: `kWheelRadius`, `kSpeedAt12Volts` |
 | **How** | Measure the wheel diameter with calipers and divide by 2. Top speed = motor free speed (rps) ÷ drive ratio × 2π × wheel radius. |
 | **Done when** | Both are updated. |
 
@@ -107,7 +107,7 @@ Put the robot on blocks, deploy, open AdvantageScope, and enable in teleop.
 | | |
 |---|---|
 | **What** | Drive and steer PID and feedforward |
-| **Where** | `Swerve.java`: `driveGains`, `steerGains` |
+| **Where** | `SwerveConfig.java`: `driveGains`, `steerGains` |
 | **How** | Run SysId on the drive motors. Enter gains in **volts per motor rotation per second**, not per meter per second. |
 | **Done when** | The robot tracks commanded speed within a few percent in AdvantageScope (`Swerve/<Module>/Drive/TargetMps` vs. `Swerve/ModuleStates`). Steering settles without oscillating. |
 
@@ -120,7 +120,7 @@ Starting values (from Team 340's MK5n robot): drive kP 0.25, kV 0.125; steer kP 
 | | |
 |---|---|
 | **What** | Drive stator limit (slip current) and supply limits for drive and steer |
-| **Where** | `Swerve.java`: `kSlipCurrent`, `DRIVE_SUPPLY_LIMIT`, `STEER_SUPPLY_LIMIT` |
+| **Where** | `SwerveConfig.java`: `kSlipCurrent`, `DRIVE_SUPPLY_LIMIT`, `STEER_SUPPLY_LIMIT` |
 | **How** | Slip current: push the robot against a wall on carpet, slowly raise drive output, and note the stator current when the wheels start to spin. Supply limits: look at match or practice logs for battery voltage and brownouts. |
 | **Done when** | `kSlipCurrent` is just below the measured slip current, and practice logs show no brownouts. |
 
