@@ -21,6 +21,7 @@ Every year you clone this repo, add your new subsystems under `robot/subsystems/
 | Page | What you'll learn |
 |------|-------------------|
 | [[Getting Started]] | How to clone, open in VSCode, and build |
+| [[Season Setup Checklist]] | Everything to check on each new robot before writing season code |
 | [[Code Architecture]] | Why the code is split into `lib/core/` and `robot/` |
 | [[Adding a Subsystem]] | Step-by-step: add a new mechanism to the robot |
 | [[Motor Configuration]] | How to set PID, current limits, and control mode |

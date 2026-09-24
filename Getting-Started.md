@@ -61,10 +61,19 @@ After cloning you'll see:
 ```
 1507Base/
 ├── src/main/java/org/team1507/   ← all Java source code
-├── vendordeps/                    ← vendor library configs (CTRE, QuestNav, AdvantageKit)
+├── vendordeps/                    ← vendor library configs (CTRE, QuestNav, AdvantageKit, PathPlanner)
 ├── build.gradle                   ← build settings (Java version, main class, etc.)
 └── .wpilib/wpilib_preferences.json ← team number, year
 ```
+
+The included vendor libraries are:
+
+| Library | Purpose |
+|---------|---------|
+| Phoenix6 (CTRE) | TalonFX motor controllers, CANcoder, Pigeon2 |
+| AdvantageKit | Logging and simulation infrastructure |
+| QuestNavLib | Meta Quest headset pose tracking |
+| PathPlannerLib | GUI-drawn autonomous path following |
 
 See [[Code Architecture]] for a full breakdown of what each folder does.
 
@@ -72,13 +81,13 @@ See [[Code Architecture]] for a full breakdown of what each folder does.
 
 ## First things to update each season
 
-When you clone this base for a new season, update these before writing any mechanism code:
+Some settings are facts about one specific robot (CAN IDs, encoder offsets, gear ratios, wheel size). They must be checked on every new robot before you write any mechanism code.
 
-| File | What to change |
-|------|---------------|
-| `Constants.java → RobotMap` | CAN IDs for your new motors and encoders |
-| `Constants.java → kSwerve` | Swerve module encoder offsets after physical setup |
-| `Constants.java → kQuest` | `ROBOT_TO_QUEST` transform if the headset mount position changes |
-| `Robot.java` | Add new subsystem fields and wire button bindings |
+**Work through the [[Season Setup Checklist]].** Copy it into a GitHub issue in the season's repo and check items off there. Every item has a matching `TODO(SEASON ...)` comment in the code. Press `Ctrl+Shift+F` and search for `TODO(SEASON` to find them all.
 
-See [[Adding a Subsystem]] for the full step-by-step.
+| Area | Checklist section |
+|------|-------------------|
+| Swerve drivetrain | [Season Setup Checklist](Season-Setup-Checklist#swerve): SWERVE-1 to SWERVE-9 |
+| Field, auto, vision, project setup | Coming as each area is reviewed for 2027 |
+
+Then see [[Adding a Subsystem]] to start on the season's mechanisms.

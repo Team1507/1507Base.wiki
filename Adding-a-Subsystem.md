@@ -129,7 +129,7 @@ public class Intake extends Subsystem1507 {
 
 ## Step 4: Register it in AutoBuilder.java
 
-`AutoBuilder` is a static registry that gives autonomous routines access to every subsystem.
+`AutoBuilder` is a static registry that gives autonomous routines access to every subsystem. The `init()` method also configures PathPlanner internally — that configuration call is already there, you just add your new subsystem field and assignment alongside the existing ones.
 
 ```java
 public final class AutoBuilder {
@@ -140,6 +140,7 @@ public final class AutoBuilder {
     // ADD "Intake intake" to the init() parameters:
     public static void init(Swerve swerve, Intake intake) {
         AutoBuilder.swerve  = swerve;
+        // PathPlanner configure() call is here — don't remove it
         AutoBuilder.intake  = intake;   // ADD THIS LINE
     }
 

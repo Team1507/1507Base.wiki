@@ -71,15 +71,44 @@ If you add a new subsystem that auto routines need to use, add it to `AutoBuilde
 
 | Method | What it does |
 |--------|-------------|
-| `resetPose(pose)` | Sets the robot's known position on the field. Call this first in every routine. |
+| `resetPose(pose)` | Sets the robot's known position on the field. Call this first in every routine. Auto-flips for Red alliance. |
 | `driveForwardMeters(distance, stopAtEnd)` | Drives straight forward a fixed distance. Speed from the preceding modifier, or full speed if none. |
-| `driveToPoint(pose, stopAtEnd)` | Drives to a field coordinate using APF deceleration. Speed from the preceding modifier, or full speed if none. |
-| `changeHeading(degrees)` | Rotates to face a new direction (0° = away from driver station). |
+| `driveToPoint(pose, stopAtEnd)` | Drives to a field coordinate using APF deceleration. Auto-flips for Red alliance. |
+| `driveTo(pose)` | Convenience alias for `driveToPoint(pose, true)` — drives to a pose and always stops. |
+| `moveThrough(waypoint, passRadius)` | Passes through a waypoint at full speed without stopping. Finishes when within `passRadius` meters of the waypoint. Auto-flips for Red alliance. |
+| `driveToBy(pose, cutoffSeconds)` | Drives to a pose but cancels when the auto timer passes `cutoffSeconds`. |
+| `moveThroughBy(waypoint, passRadius, cutoffSeconds)` | Passes through a waypoint but cancels when the auto timer passes `cutoffSeconds`. |
+| `drivePath(pathName)` | Follows a PathPlanner path file. Path files live in `deploy/pathplanner/paths/`. |
+| `drivePathBy(pathName, cutoffSeconds)` | Follows a PathPlanner path but cancels when the auto timer passes `cutoffSeconds`. |
+| `pointToTarget(target)` | Rotates in place to face a field position. Does not translate. Auto-flips for Red alliance. |
+| `changeHeading(degrees)` | Rotates to face a new direction in degrees. Adds 180° automatically for Red alliance. |
+| `changeHeading(pose)` | Rotates to match the heading stored in a pose's rotation component. Auto-flips for Red alliance. |
 | `stop()` | Stops all drive motors. |
 
 ### The `stopAtEnd` parameter
 - `true` — the robot decelerates and stops at the target. Use at the end of a path or before a precise action.
 - `false` — the robot passes through the target at speed. Use for waypoints in the middle of a path.
+
+### `driveToBy` and `moveThroughBy` — time-budgeted paths
+
+When you have limited match time and can't afford for a drive step to hang, use the `By` variants. They race the motion command against the auto timer — whichever finishes first moves the sequence forward.
+
+```java
+.startTimer()
+.moveThroughBy(Nodes.Robot.Pickup.APPROACH, 0.3, 5.0)   // cancel if still driving at 5 s
+.driveToBy(Nodes.Robot.Score.RIGHT, 8.0)                 // cancel if still driving at 8 s
+```
+
+### PathPlanner paths
+
+PathPlanner paths are drawn in the PathPlanner GUI and saved to `deploy/pathplanner/paths/`. They give you precise, curved trajectories that custom `driveToPoint` chains can't match.
+
+```java
+.drivePath("ScoreAndReturn")       // follows the path to completion
+.drivePathBy("ScoreAndReturn", 9.0) // follows path but bails at 9 s
+```
+
+> Always call `startTimer()` first if you use any `By` variant — `cutoffSeconds` is measured from the timer start, not match time.
 
 ---
 
@@ -99,6 +128,38 @@ Speed modifiers change how fast the next motion step runs. They must appear **im
 | `.creep()` | 30% | 50% | Final alignment, very precise positioning |
 | `.withSpeed(m/s)` | Custom | 100% | Specific speed requirement |
 | `.withSpeed(m/s, rad/s)` | Custom | Custom | Full speed control |
+
+---
+
+## Red alliance — automatic field flip
+
+All drive commands in `AutoSequence` automatically mirror poses for the Red alliance using `FieldFlip`. You write poses for Blue alliance only — when the robot is Red, `Alliance.isRed()` flips them before they're sent to the swerve subsystem.
+
+This means your routines work on both sides of the field with no per-routine changes. `FieldFlip` uses 180° rotational symmetry (the 2026 field layout).
+
+---
+
+## Debug telemetry
+
+Add `.withDebug()` anywhere in the chain to enable per-step timing telemetry. Each step's start time, duration, and whether it was interrupted are published to NetworkTables under `Auto/Step00_...`.
+
+```java
+new AutoSequence()
+    .withDebug()
+    .startTimer()
+    .resetPose(Nodes.Robot.Start.RIGHT)
+    .driveTo(Nodes.Robot.Score.RIGHT)
+    .build();
+```
+
+Name individual steps with `.withName("label")` chained immediately after the step you want to label:
+
+```java
+.moveThrough(Nodes.Robot.Pickup.APPROACH, 0.4).withName("ApproachPickup")
+.driveTo(Nodes.Robot.Pickup.STATION_RIGHT).withName("DockPickup")
+```
+
+Without `.withDebug()`, there is zero NT overhead — it's purely opt-in.
 
 ---
 
@@ -162,7 +223,9 @@ new AutoSequence()
 | `.startTimer()` | Resets and starts the auto timer. Call this first. |
 | `.waitUntilTime(seconds)` | Pauses the sequence until the timer reaches this time. |
 | `.waitSeconds(seconds)` | Pauses the sequence for a fixed duration. |
+| `.waitUntil(condition)` | Pauses until a boolean condition becomes true. |
 | `.endAtTime(seconds)` | Returns a Command that finishes when the timer reaches a time. Used inside `.addCommand()` with `Commands.race()`. |
+| `.addCommand(command)` | Inserts any raw WPILib `Command` directly into the sequence. Escape hatch for things not yet wrapped in a named method. |
 
 ---
 

@@ -3,6 +3,7 @@
 **Start here**
 - [[Home]]
 - [[Getting Started]]
+- [[Season Setup Checklist]]
 - [[Code Architecture]]
 
 ---

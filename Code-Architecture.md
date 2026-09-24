@@ -50,7 +50,8 @@ lib/core/
 │   └── SwerveModule1507.java  ← one swerve module (drive + steer + encoder)
 ├── util/
 │   ├── MotorConfig.java       ← declarative motor configuration builder
-│   └── CommandBuilder.java    ← helpers for creating WPILib commands
+│   ├── CommandBuilder.java    ← helpers for creating WPILib commands
+│   └── Alliance.java          ← helper: is the robot Red or Blue this match?
 └── vision/
     ├── QuestNavSubsystem.java ← reads pose from Meta Quest over NetworkTables
     └── VisionConsumer.java    ← interface for feeding pose measurements to swerve
@@ -67,7 +68,8 @@ robot/
     ├── AutoSequence.java      ← fluent builder for auto routines
     ├── nodes/
     │   ├── Node.java          ← a named field position
-    │   └── Nodes.java         ← all named positions (starting poses, scoring spots)
+    │   ├── Nodes.java         ← all named positions (starting poses, scoring spots)
+    │   └── FieldFlip.java     ← mirrors Blue-alliance poses to Red using 180° rotational symmetry
     └── routines/
         └── DriveForwardAuto.java  ← example: drive 5 meters and stop
 ```
