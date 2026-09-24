@@ -2,49 +2,55 @@
 
 This is the most important page for students working on a new season. Follow these steps every time you add a new mechanism to the robot.
 
-The example throughout this page is an **Intake** — a single spinning roller that pulls in game pieces.
+> **Applies to the `SystemCore` branch** (WPILib 2027, Commands v3). It becomes `main` at kickoff.
+
+The example throughout this page is an **Intake**: a single spinning roller that pulls in game pieces.
 
 ---
 
-## Overview: the 5 files you touch
+## Overview: the files you touch
 
 | File | What you add |
 |------|-------------|
-| `Constants.java` | CAN ID for the motor + a motor config class |
-| `robot/subsystems/Intake.java` | New file — the subsystem itself |
-| `AutoBuilder.java` | A field for the subsystem reference |
-| `Robot.java` | Instantiate it and wire button bindings |
-| `AutoSequence.java` | Wrapper methods so auto routines can use it |
+| `Constants.java` | The motor's CAN ID and its motor config |
+| `robot/subsystems/Intake.java` | New file: the subsystem itself |
+| `Robot.java` | Create it and set its default command |
+| `robot/teleop/DriverTeleop.java` | Button bindings |
+| `AutoBuilder.java` + `AutoSequence.java` | Only if auto routines need it |
+
+> **Shortcut:** In VS Code, right-click the `subsystems` folder → **Create a new class/command** → **Subsystem1507**. You get a file with the structure from Step 3 already filled in.
 
 ---
 
 ## Step 1: Add the CAN ID to Constants.java
 
-In `Constants.RobotMap`, add the motor's CAN ID. Match it to what you programmed in Phoenix Tuner X.
+In `Constants.RobotMap`, add the motor's CAN ID. Match it to what you set in Phoenix Tuner X.
 
 ```java
 public static final class RobotMap {
-    // ... existing swerve IDs ...
 
     // ADD YOUR NEW MOTOR HERE:
     public static final int INTAKE = 43;
 }
 ```
 
+> Drivetrain IDs (1–12) and the Pigeon 2 (30) live in `Swerve.java`. Don't reuse them.
+
 ---
 
 ## Step 2: Add a motor config to Constants.java
 
-Below `kSwerve` and `kQuest`, add a new inner class for your mechanism's settings.
+Add a new inner class for your mechanism's settings, next to `kSwerve` and `kQuest`:
 
 ```java
 public static final class kIntake {
 
-    // Most settings come from MotorConfig.builder() — see the Motor Configuration page
+    // See the Motor Configuration page for every option
     public static final MotorConfig CONFIG =
         MotorConfig.builder(ControlMode.DUTY_CYCLE)
             .inverted(false)
             .withStatorCurrentLimit(Amps.of(40.0))
+            .withSupplyCurrentLimit(Amps.of(30.0))  // protects the battery (brownouts)
             .build();
 
     public static final double RUN_DUTY  =  0.6;  // 60% power forward
@@ -52,7 +58,7 @@ public static final class kIntake {
 }
 ```
 
-> **Tip:** Start with `DUTY_CYCLE` control and a moderate current limit. You can switch to velocity or torque control later once you've tested on the real robot.
+> **Tip:** Start with `DUTY_CYCLE` control and moderate current limits. Switch to velocity or torque control later, once you've tested on the real robot.
 
 ---
 
@@ -63,11 +69,10 @@ Create `src/main/java/org/team1507/robot/subsystems/Intake.java`:
 ```java
 package org.team1507.robot.subsystems;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import org.team1507.lib.core.impl.ctre.Motor1507;
-import org.team1507.lib.core.impl.ctre.Motor1507.Type;
+import org.wpilib.command3.Command;
 import org.team1507.lib.core.framework.Subsystem1507;
-import org.team1507.lib.core.util.CommandBuilder;
+import org.team1507.lib.core.impl.ctre.Motor1507;
+import org.team1507.robot.Constants;
 import org.team1507.robot.Constants.RobotMap;
 import org.team1507.robot.Constants.kIntake;
 
@@ -76,168 +81,181 @@ public class Intake extends Subsystem1507 {
     private final Motor1507 roller;
 
     public Intake() {
-        roller = new Motor1507("Intake/Roller", Motor1507.Type.FX, RobotMap.INTAKE, kIntake.CONFIG);
+        super("Intake");
+        roller = new Motor1507(key("Roller"), Motor1507.Type.FX,
+            RobotMap.INTAKE, Constants.CAN_BUS, kIntake.CONFIG);
     }
 
     // ── Commands ─────────────────────────────────────────────────────────
 
-    /** Runs the intake roller forward. Runs until the button is released. */
+    /** Runs the roller forward until interrupted (bind with whileTrue). */
     public Command runCommand() {
-        return new CommandBuilder(this)
-            .named("Intake.run")
-            .onExecute(() -> roller.runDuty(kIntake.RUN_DUTY))
-            .onEnd(roller::stop)
-            .runsUntilInterrupted();
+        return runRepeatedly(() -> roller.runDuty(kIntake.RUN_DUTY))
+            .whenCanceled(roller::stop)
+            .named("Intake.run");
     }
 
-    /** Runs the intake roller in reverse to eject a piece. */
+    /** Runs the roller in reverse to eject a piece, until interrupted. */
     public Command reverseCommand() {
-        return new CommandBuilder(this)
-            .named("Intake.reverse")
-            .onExecute(() -> roller.runDuty(kIntake.REV_DUTY))
-            .onEnd(roller::stop)
-            .runsUntilInterrupted();
+        return runRepeatedly(() -> roller.runDuty(kIntake.REV_DUTY))
+            .whenCanceled(roller::stop)
+            .named("Intake.reverse");
     }
 
-    /** Stops the intake. */
-    public Command stopCommand() {
-        return new CommandBuilder(this)
-            .named("Intake.stop")
-            .onInitialize(roller::stop)
-            .isFinished(true);
+    /** What the intake does when no command is using it: stop the roller. */
+    @Override
+    public Command idle() {
+        return run(coroutine -> {
+            roller.stop();
+            coroutine.park();   // stay stopped until another command needs the intake
+        })
+        .withPriority(Command.LOWEST_PRIORITY)
+        .named("Intake.idle");
     }
 
     // ── Periodic ──────────────────────────────────────────────────────────
 
     @Override
     public void periodic() {
-        log("velocity", roller.getRotorVelocity());
-        log("current",  roller.getStatorCurrent());
+        roller.refresh();   // read the motor's latest values from CAN
+        log("Velocity", roller.getRotorVelocity());
+        log("Current",  roller.getStatorCurrent());
     }
 }
 ```
 
-**CommandBuilder reference:**
-- `.onInitialize(runnable)` — runs once when the command starts
-- `.onExecute(runnable)` — runs every loop tick while the command is active
-- `.onEnd(runnable)` — runs once when the command ends (interrupted or finished)
-- `.runsUntilInterrupted()` — command never self-finishes; ends only when interrupted (good for "hold button to run")
-- `.isFinished(true)` — command finishes immediately after `onInitialize` runs (good for "press to stop")
-- `.named("Subsystem.action")` — sets the command name shown in AdvantageScope / Driver Station
+### How commands work (Commands v3)
 
----
+Every command is built from the subsystem and **must have a name**:
 
-## Step 4: Register it in AutoBuilder.java
+| You want | Write | Bind with |
+|----------|-------|-----------|
+| Do something every loop until interrupted | `runRepeatedly(() -> ...)` | `whileTrue` |
+| Do one thing and finish | `run(coroutine -> ...)` with no loop | `onTrue` |
+| Do steps in order, waiting in between | `run(coroutine -> { ... })` with `coroutine.yield()` in loops | `onTrue` |
+| Clean up if interrupted | `.whenCanceled(...)` | |
+| Give it a name (**required**) | `.named("Subsystem.action")` | |
 
-`AutoBuilder` is a static registry that gives autonomous routines access to every subsystem. The `init()` method also configures PathPlanner internally — that configuration call is already there, you just add your new subsystem field and assignment alongside the existing ones.
+A command with steps reads top to bottom:
 
 ```java
-public final class AutoBuilder {
-
-    public static Swerve  swerve;
-    public static Intake  intake;   // ADD THIS LINE
-
-    // ADD "Intake intake" to the init() parameters:
-    public static void init(Swerve swerve, Intake intake) {
-        AutoBuilder.swerve  = swerve;
-        // PathPlanner configure() call is here — don't remove it
-        AutoBuilder.intake  = intake;   // ADD THIS LINE
-    }
-
-    private AutoBuilder() {}
+public Command pulseCommand() {
+    return run(coroutine -> {
+        roller.runDuty(kIntake.RUN_DUTY);   // start
+        coroutine.wait(Seconds.of(0.5));    // wait half a second
+        roller.stop();                      // stop, and the command finishes
+    })
+    .whenCanceled(roller::stop)
+    .named("Intake.pulse");
 }
 ```
 
+> ⚠️ **The one rule:** a `while` or `for` loop inside `run(coroutine -> ...)` must call **`coroutine.yield()`** every time around. Without it, the loop never lets the rest of the robot run, and the **whole robot program freezes**. If you just want "do this every loop," use `runRepeatedly`, which handles it for you.
+
+Useful `coroutine` methods:
+
+| Method | What it does |
+|--------|-------------|
+| `coroutine.yield()` | Pause until the next loop (20 ms). Required in every loop. |
+| `coroutine.wait(Seconds.of(1))` | Pause for a time |
+| `coroutine.waitUntil(() -> condition)` | Pause until something is true |
+| `coroutine.await(otherCommand)` | Run another command and wait for it to finish |
+| `coroutine.park()` | Stay running forever (until interrupted) |
+
+**Subsystem helpers** (from `Subsystem1507`):
+- `key("Roller")` builds the name `Intake/Roller`, so the motor's data shows up under the subsystem in AdvantageScope.
+- `log("Field", value)` records a value under `Intake/Field`.
+- `periodic()` runs every loop, before commands. Read sensors and log values here.
+
 ---
 
-## Step 5: Wire it up in Robot.java
+## Step 4: Create it in Robot.java
 
-In `Robot.java`, add the subsystem field, instantiate it, update the `AutoBuilder.init()` call, and add button bindings.
+Add the field, create it, and set its **default command**, which is what it does when nothing else is using it:
 
 ```java
 public final class Robot extends LoggedRobot {
 
-    public final Swerve  swerve;
-    public final QuestNavSubsystem questNav;
-    public final Intake  intake;    // ADD THIS
-
-    private final CommandXboxController driver;
-    private final CommandXboxController operator;   // ADD if you need an operator
+    public final Swerve swerve;
+    public final Intake intake;    // ADD THIS
 
     public Robot() {
-        swerve   = new Swerve();
-        questNav = new QuestNavSubsystem(...);
-        intake   = new Intake();    // ADD THIS
+        swerve = new Swerve();
+        intake = new Intake();     // ADD THIS
 
-        AutoBuilder.init(swerve, intake);   // UPDATE this call
+        swerve.setDefaultCommand(swerve.idle());
+        intake.setDefaultCommand(intake.idle());   // ADD THIS
 
-        driver   = new CommandXboxController(RobotMap.DRIVER_CONTROLLER);
-        operator = new CommandXboxController(RobotMap.OPERATOR_CONTROLLER);  // ADD if needed
-        configureBindings();
-        configureDefaultBindings();
-    }
+        AutoBuilder.init(swerve, intake);          // UPDATE if autos use it (Step 6)
 
-    private void configureBindings() {
-        // Existing driver bindings ...
-        driver.start().whileTrue(swerve.brakeCommand());
-        driver.back().onTrue(RobotBehaviors.failsafe());
-        driver.a().onTrue(swerve.zeroHeadingCommand());
-
-        // ADD your new bindings:
-        operator.rightBumper().whileTrue(intake.runCommand());
-        operator.rightTrigger().whileTrue(intake.reverseCommand());
+        driver = new CommandGamepad(RobotMap.DRIVER_CONTROLLER);
     }
 }
 ```
 
-**Binding types:**
-| Method | When to use |
-|--------|-------------|
-| `.whileTrue(cmd)` | Run while button is held, stop when released |
-| `.onTrue(cmd)` | Run once when button is first pressed |
-| `.toggleOnTrue(cmd)` | Start on first press, stop on second press |
+---
+
+## Step 5: Bind buttons in DriverTeleop.java
+
+Button bindings go in the **OpMode** that uses them, inside its constructor. For match driving, that's `robot/teleop/DriverTeleop.java`:
+
+```java
+public DriverTeleop(Robot robot) {
+    // ... existing driving and swerve bindings ...
+
+    // ADD your new bindings:
+    robot.driver.rightBumper().whileTrue(robot.intake.runCommand());
+    robot.driver.leftBumper().whileTrue(robot.intake.reverseCommand());
+}
+```
+
+Bindings made in an OpMode only work while that OpMode is selected on the Driver Station, and they're removed automatically when another one is selected. See [[Button Bindings and Behaviors]] for button names and binding types.
 
 ---
 
-## Step 6: Add AutoSequence wrappers (optional)
+## Step 6: Use it in autonomous (optional)
 
-If you want auto routines to use the intake, add wrapper methods in `AutoSequence.java`:
+1. Register it in `AutoBuilder.java`:
 
 ```java
-// In the ROBOT BEHAVIORS section of AutoSequence.java:
+public static Swerve swerve;
+public static Intake intake;   // ADD THIS
 
+public static void init(Swerve swerve, Intake intake) {
+    AutoBuilder.swerve = swerve;
+    AutoBuilder.intake = intake;   // ADD THIS
+}
+```
+
+2. Add wrapper methods in `AutoSequence.java`:
+
+```java
 public AutoSequence intakeRun() {
     steps.add(AutoBuilder.intake.runCommand());
     return this;
 }
-
-public AutoSequence intakeStop() {
-    steps.add(AutoBuilder.intake.stopCommand());
-    return this;
-}
 ```
 
-Now you can write:
+3. Use it in a routine. `runCommand()` never finishes on its own, so run it alongside something that does:
+
 ```java
-new AutoSequence()
-    .resetPose(Nodes.Robot.Start.CENTER)
-    .parallel(
-        seq -> seq.driveForwardMeters(2.0, 1.5, true),
-        seq -> seq.intakeRun()
-    )
-    .intakeStop()
-    .build();
+.deadline(
+    seq -> seq.driveForwardMeters(2.0, true),   // drives, then the group ends
+    seq -> seq.intakeRun()                       // runs until the drive finishes
+)
 ```
+
+See [[Autonomous]] for more.
 
 ---
 
 ## Step 7: Test it
 
-1. Build the code (`Ctrl+Shift+P → WPILib: Build Robot Code`).
-2. Fix any compile errors — they'll point exactly to what's missing.
-3. Deploy to the robot and enable in teleop.
-4. Press the button you bound and verify the motor spins.
-5. Open AdvantageScope and check `Intake/velocity` is reporting correctly.
+1. Build the code (`Ctrl+Shift+P → WPILib: Build Robot Code`). The build also runs the unit tests.
+2. Fix any compile errors. They point exactly to what's missing.
+3. Deploy to the robot, select the **Driver** teleop OpMode, and enable.
+4. Press the button you bound and check that the motor spins.
+5. Open AdvantageScope and check that `Intake/Velocity` is reporting.
 
 ---
 
@@ -245,8 +263,11 @@ new AutoSequence()
 
 | Mistake | Fix |
 |---------|-----|
-| Motor doesn't move | Check the CAN ID matches Phoenix Tuner X. Make sure the motor is on the right bus (`CAN_BUS` vs `SWERVE_BUS`). |
-| Motor moves wrong direction | Add `.inverted(true)` to the `MotorConfig` in Constants. |
-| Command runs forever | Make sure you used `this.run()` (not `this.runOnce()`) and bound it with `.whileTrue()`. |
-| `NullPointerException` at startup | You forgot to add the subsystem to `AutoBuilder.init()` or forgot to instantiate it in `Robot()`. |
-| Current limit tripping | Lower the duty cycle value in `kIntake.RUN_DUTY`, or raise the stator current limit in the config. |
+| **The whole robot freezes** when a command runs | A loop inside `run(coroutine -> ...)` is missing `coroutine.yield()`. Add it, or use `runRepeatedly`. |
+| Build error: command has no name | Every command needs `.named("Subsystem.action")` at the end. |
+| Motor doesn't move | Check the CAN ID matches Phoenix Tuner X and the motor is on `Constants.CAN_BUS`. |
+| Motor moves the wrong direction | Change `.inverted(...)` in the `MotorConfig` in Constants. |
+| Button does nothing | Is the binding in the OpMode that's selected on the Driver Station? |
+| Motor keeps running after the button is released | Use `.whileTrue` (not `.onTrue`) for `runRepeatedly` commands, and add `.whenCanceled(motor::stop)`. |
+| `NullPointerException` at startup | You forgot to create the subsystem in `Robot()`, or to add it to `AutoBuilder.init()`. |
+| Robot browns out when the mechanism runs | Lower the supply current limit in the config, or the duty cycle. |

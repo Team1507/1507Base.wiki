@@ -1,66 +1,73 @@
 # Button Bindings and Behaviors
 
-This page explains how driver controls are wired up in `Robot.java` and how multi-subsystem behaviors are written in `RobotBehaviors.java`.
+This page explains how driver controls are wired up and how multi-subsystem behaviors are written in `RobotBehaviors.java`.
+
+> **Applies to the `SystemCore` branch** (WPILib 2027, Commands v3). It becomes `main` at kickoff.
 
 ---
 
-## Button bindings in Robot.java
+## Where bindings live: in the OpMode
 
-Button bindings connect a physical controller button to a command. They live in `configureBindings()` inside `Robot.java`.
+A button binding connects a controller button to a command. In 2027, bindings go **in the constructor of the OpMode that uses them**. For match driving, that's `robot/teleop/DriverTeleop.java`.
+
+Commands v3 ties each binding to the OpMode that created it:
+- WPILib runs an OpMode's constructor when that OpMode is **selected** on the Driver Station.
+- Its bindings work while it's selected, whether the robot is enabled or disabled.
+- When a different OpMode is selected, they're **removed automatically**. There's nothing to clean up.
+
+That means you could have a second teleop, say a "Pit Test" mode with different buttons, without the two interfering.
 
 ### The basic pattern
 
 ```java
-controller.button().bindingType(command);
+robot.driver.button().bindingType(command);
 ```
 
 ### Binding types
 
 | Method | Behavior |
 |--------|----------|
-| `.whileTrue(cmd)` | Starts the command when the button is pressed, cancels it when released |
+| `.whileTrue(cmd)` | Starts the command when the button is pressed, interrupts it when released |
 | `.onTrue(cmd)` | Starts the command once when the button is first pressed |
-| `.toggleOnTrue(cmd)` | Starts on first press, cancels on second press |
+| `.toggleOnTrue(cmd)` | Starts on first press, interrupts on second press |
 | `.onFalse(cmd)` | Starts the command when the button is *released* |
 
-### Button names on an Xbox controller
+### Button names
+
+2027 uses a generic `CommandGamepad`, so face buttons are named by **position**, not by letter. That way the same code works with Xbox, PlayStation and other controllers.
 
 ```java
-driver.a()             // A button
-driver.b()             // B button
-driver.x()             // X button
-driver.y()             // Y button
-driver.start()         // Start (☰) button
-driver.back()          // Back (⧉) button
-driver.leftBumper()    // Left bumper (LB)
-driver.rightBumper()   // Right bumper (RB)
-driver.leftTrigger()   // Left trigger (LT) — treated as a button when pulled past ~50%
-driver.rightTrigger()  // Right trigger (RT)
-driver.povUp()         // D-pad up
-driver.povDown()       // D-pad down
-driver.povLeft()       // D-pad left
-driver.povRight()      // D-pad right
+driver.faceDown()      // bottom face button  (A on Xbox)
+driver.faceRight()     // right face button   (B on Xbox)
+driver.faceLeft()      // left face button    (X on Xbox)
+driver.faceUp()        // top face button     (Y on Xbox)
+driver.start()         // Start (☰)
+driver.back()          // Back (⧉)
+driver.leftBumper()    // LB
+driver.rightBumper()   // RB
+driver.leftTrigger()   // LT — counts as pressed past about halfway
+driver.rightTrigger()  // RT
+driver.leftStick()     // press the left stick in
+driver.rightStick()    // press the right stick in
+driver.dpadUp()        // D-pad up (also dpadDown, dpadLeft, dpadRight)
 ```
 
-### Example bindings
+### The current driver bindings
 
 ```java
-private void configureBindings() {
+public DriverTeleop(Robot robot) {
+
+    // Joystick driving (see Default commands below)
+    robot.swerve.setDefaultCommand(robot.swerve.driveCommand(() -> ...));
 
     // Hold Start to brake (lock wheels in X pattern)
-    driver.start().whileTrue(swerve.brakeCommand());
+    robot.driver.start().whileTrue(robot.swerve.brakeCommand());
 
-    // Press Back to cancel everything (emergency stop)
-    driver.back().onTrue(RobotBehaviors.failsafe());
+    // Press Back to interrupt everything (failsafe)
+    robot.driver.back().onTrue(RobotBehaviors.failsafe());
 
-    // Press A to zero the gyro heading
-    driver.a().onTrue(swerve.zeroHeadingCommand());
-
-    // Operator controls for a new mechanism
-    operator.rightBumper().whileTrue(intake.runCommand());
-    operator.rightTrigger().whileTrue(intake.reverseCommand());
-    operator.x().onTrue(arm.deployCommand());
-    operator.y().onTrue(arm.retractCommand());
+    // Press the bottom face button (A) to zero the gyro heading
+    robot.driver.faceDown().onTrue(robot.swerve.zeroHeadingCommand());
 }
 ```
 
@@ -68,81 +75,95 @@ private void configureBindings() {
 
 ## Default commands
 
-A **default command** runs whenever the subsystem has nothing else scheduled. The swerve drive command is the classic example — it runs whenever the driver isn't pressing a specific button.
+A **default command** runs whenever nothing else is using a subsystem. There are two layers:
+
+1. **In `Robot.java`:** every subsystem gets a safe default, normally its `idle()` command (stop the motors). This is what it does in every OpMode unless something overrides it.
+2. **In an OpMode:** set a different default for as long as that OpMode is selected. `DriverTeleop` replaces swerve's idle with joystick driving:
 
 ```java
-private void configureDefaultBindings() {
+robot.swerve.setDefaultCommand(
+    robot.swerve.driveCommand(() -> {
+        double x   = MathUtil.applyDeadband(-robot.driver.getLeftY(),  0.12);
+        double y   = MathUtil.applyDeadband(-robot.driver.getLeftX(),  0.12);
+        double rot = MathUtil.applyDeadband(-robot.driver.getRightX(), 0.12);
 
-    swerve.setDefaultCommand(
-        swerve.driveCommand(() -> {
-            double x   = MathUtil.applyDeadband(-driver.getLeftY(),  0.12);
-            double y   = MathUtil.applyDeadband(-driver.getLeftX(),  0.12);
-            double rot = MathUtil.applyDeadband(-driver.getRightX(), 0.12);
-
-            return ChassisSpeeds.fromFieldRelativeSpeeds(
-                x   * kSwerve.MAX_SPEED,
-                y   * kSwerve.MAX_SPEED,
-                rot * Math.PI,
-                swerve.getHeading()
-            );
-        })
-    );
-}
+        // Sticks are field-relative; convert to robot-relative for the kinematics.
+        return new ChassisVelocities(
+            x   * Swerve.MAX_SPEED,
+            y   * Swerve.MAX_SPEED,
+            rot * Math.PI
+        ).toRobotRelative(robot.swerve.getHeading());
+    })
+);
 ```
+
+When a different OpMode is selected, swerve goes back to its idle default automatically.
 
 `MathUtil.applyDeadband` filters out small joystick drift near the center. The value `0.12` means any input below 12% is treated as zero.
 
 ---
 
+## The failsafe
+
+`RobotBehaviors.failsafe()` (bound to **Back**) interrupts every command that's using a subsystem. It requires *every* subsystem at the highest priority, so starting it knocks everything else off. Then it finishes immediately, and each subsystem's default command (such as joystick driving) comes back on the next loop.
+
+Use it when a mechanism seems stuck. Commands that don't use any subsystem, such as a plain wait, aren't affected.
+
+---
+
 ## RobotBehaviors — coordinating multiple subsystems
 
-Some actions require more than one subsystem working together. For example, shooting requires spinning up the flywheel *and then* running the feeder once the flywheel is at speed.
+Some actions need more than one subsystem working together. For example, shooting needs the flywheel spun up *and then* the feeder running once the flywheel is at speed.
 
-These coordinated actions belong in `RobotBehaviors.java`, not inside any individual subsystem.
+These coordinated actions belong in `RobotBehaviors.java`, not inside any single subsystem.
 
 ### Why a separate file?
 
-The key rule: **one definition used everywhere.** A behavior written in `RobotBehaviors` is the same command whether it's triggered by a driver button or used inside an auto routine. You never write the same logic twice.
+The key rule: **one definition used everywhere.** A behavior written in `RobotBehaviors` is the same command whether a driver button triggers it or an auto routine uses it. You never write the same logic twice.
 
 ### How to add a behavior
+
+The easiest way to write one reads top to bottom, like a script:
 
 ```java
 // In RobotBehaviors.java
 
-public static Command shoot() {
-    return Commands.parallel(
-        // Shooter: spin up and hold speed for the full duration
-        AutoBuilder.shooter.spinUpCommand(DEFAULT_RPM),
-
-        // Feeder: wait until shooter is ready, then feed
-        Commands.sequence(
-            Commands.waitUntil(AutoBuilder.shooter::isAtRPM),
-            AutoBuilder.feeder.feedCommand()
-        )
-    ).withName("RobotBehaviors.shoot");
+public static Command shoot(Shooter shooter, Feeder feeder) {
+    return Command.noRequirements(coroutine -> {
+        coroutine.fork(shooter.spinUpCommand(DEFAULT_RPM));  // start spinning, don't wait
+        coroutine.waitUntil(shooter::isAtRPM);               // wait until it's at speed
+        coroutine.await(feeder.feedCommand());               // feed, and wait until done
+    }).named("RobotBehaviors.shoot");
 }
 ```
 
-### Composing commands
+When the behavior ends (or is interrupted), anything it started with `fork` is stopped too.
 
-WPILib gives you several tools for combining commands:
+### Ways to combine commands
 
-| Method | What it does |
+| Inside `coroutine -> { ... }` | What it does |
 |--------|-------------|
-| `Commands.sequence(a, b, c)` | Runs a, then b, then c — one at a time |
-| `Commands.parallel(a, b)` | Runs a and b simultaneously, ends when both finish |
-| `Commands.race(a, b)` | Runs a and b simultaneously, ends when the first one finishes |
-| `Commands.deadline(main, others...)` | Runs all simultaneously, ends when `main` finishes |
-| `Commands.waitUntil(condition)` | Waits until a boolean condition becomes true |
-| `Commands.waitSeconds(seconds)` | Waits a fixed amount of time |
-| `Commands.runOnce(action)` | Runs one action and immediately finishes |
+| `coroutine.await(cmd)` | Run a command and wait for it to finish |
+| `coroutine.awaitAll(a, b)` | Run both at the same time, wait until both finish |
+| `coroutine.awaitAny(a, b)` | Run both, continue when the first one finishes (the other is stopped) |
+| `coroutine.fork(cmd)` | Start a command and keep going without waiting |
+| `coroutine.waitUntil(() -> ...)` | Wait until a condition is true |
+| `coroutine.wait(Seconds.of(1))` | Wait a fixed time |
+
+Or build groups directly. Each needs a name:
+
+| Group | What it does |
+|--------|-------------|
+| `Command.sequence(a, b, c).named("...")` | a, then b, then c |
+| `Command.parallel(a, b).named("...")` | Both at once, ends when both finish |
+| `Command.race(a, b).named("...")` | Both at once, ends when the first finishes |
+| `Command.parallel(main).optional(others).named("...")` | All at once, ends when `main` finishes (a "deadline") |
 
 ### Binding a behavior to a button
 
 ```java
-// In Robot.java configureBindings():
-driver.rightTrigger().whileTrue(RobotBehaviors.shoot());
-operator.back().onTrue(RobotBehaviors.stow());
+// In DriverTeleop's constructor:
+robot.driver.rightTrigger().whileTrue(RobotBehaviors.shoot(robot.shooter, robot.feeder));
 ```
 
 ### Using a behavior in auto
@@ -150,13 +171,13 @@ operator.back().onTrue(RobotBehaviors.stow());
 ```java
 // In AutoSequence.java, add a one-line wrapper:
 public AutoSequence shoot() {
-    steps.add(RobotBehaviors.shoot());
+    steps.add(RobotBehaviors.shoot(AutoBuilder.shooter, AutoBuilder.feeder));
     return this;
 }
 
 // Then in a routine:
 new AutoSequence()
-    .driveToPoint(Nodes.Robot.Score.RIGHT, 1.5, true)
+    .driveToPoint(Nodes.Robot.Score.RIGHT, true)
     .shoot()
     .build();
 ```
@@ -165,7 +186,7 @@ new AutoSequence()
 
 ## Naming convention
 
-Name behaviors by **what the robot does**, not what mechanisms move.
+Name behaviors by **what the robot does**, not by which mechanisms move.
 
 | Good | Bad |
 |------|-----|
@@ -174,4 +195,4 @@ Name behaviors by **what the robot does**, not what mechanisms move.
 | `intakePiece()` | `runIntakeAndFeeder()` |
 | `stow()` | `retractArmAndLowerElevator()` |
 
-The names in `RobotBehaviors` should read like a script of what the robot is doing, not a description of which motors are spinning.
+The names in `RobotBehaviors` should read like a script of what the robot is doing, not a list of which motors are spinning. The same goes for the `.named(...)` text: it's what shows up in the match logs.

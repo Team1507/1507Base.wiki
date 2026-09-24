@@ -2,6 +2,8 @@
 
 Understanding how the code is organized will save you a lot of time. This page explains the two-layer design and why it works the way it does.
 
+> **Applies to the `SystemCore` branch** (WPILib 2027, Commands v3). It becomes `main` at kickoff.
+
 ---
 
 ## The two-layer design
@@ -16,15 +18,16 @@ org.team1507/
 - The motor abstraction (`Motor1507`) that wraps CTRE TalonFX hardware
 - The swerve module math (`SwerveModule1507`)
 - The telemetry/logging system
-- The base classes (`LoggedRobot`, `Subsystem1507`) everything inherits from
-- QuestNav vision integration
+- The base classes (`LoggedRobot`, `Subsystem1507`, `AutoOpMode`) everything inherits from
+- Vision integration (QuestNav is parked until it ships a 2027 build)
 
 You almost never edit `lib/core/`. It was written once and works across any robot the team builds.
 
 **`robot/`** is where your season's code lives. It contains:
-- `Robot.java` — which subsystems exist, how they're wired together
-- `Constants.java` — all the hardware IDs and tuning numbers
+- `Robot.java` — which subsystems exist and their default commands
+- `Constants.java` — hardware IDs and tuning numbers
 - `subsystems/` — your mechanism code (Swerve is the only one in the base)
+- `teleop/` — teleop OpModes, including the driver button bindings
 - `auto/` — your autonomous routines
 
 **The key rule:** if a piece of code could be used on next year's robot unchanged, it belongs in `lib/core/`. If it's specific to this year's robot, it belongs in `robot/`.
@@ -36,8 +39,9 @@ You almost never edit `lib/core/`. It was written once and works across any robo
 ```
 lib/core/
 ├── framework/
-│   ├── LoggedRobot.java       ← base robot class (extends TimedRobot)
-│   └── Subsystem1507.java     ← base subsystem class (extends SubsystemBase)
+│   ├── LoggedRobot.java       ← base robot class (extends OpModeRobot, runs the scheduler)
+│   ├── Subsystem1507.java     ← base subsystem class (a Commands v3 Mechanism)
+│   └── AutoOpMode.java        ← base class for @Autonomous routines
 ├── impl/ctre/
 │   ├── Motor1507.java         ← unified TalonFX/TalonFXS motor wrapper
 │   ├── CtreMotorConfigurator.java  ← applies MotorConfig to real hardware
@@ -50,19 +54,20 @@ lib/core/
 │   └── SwerveModule1507.java  ← one swerve module (drive + steer + encoder)
 ├── util/
 │   ├── MotorConfig.java       ← declarative motor configuration builder
-│   ├── CommandBuilder.java    ← helpers for creating WPILib commands
 │   └── Alliance.java          ← helper: is the robot Red or Blue this match?
 └── vision/
-    ├── QuestNavSubsystem.java ← reads pose from Meta Quest over NetworkTables
     └── VisionConsumer.java    ← interface for feeding pose measurements to swerve
+                                  (QuestNavSubsystem is parked in parked/ until QuestNav ships for 2027)
 
 robot/
 ├── Main.java                  ← entry point (don't touch this)
-├── Robot.java                 ← subsystem setup + button bindings
-├── Constants.java             ← ALL hardware IDs and tuning numbers
+├── Robot.java                 ← subsystems, controllers, default commands
+├── Constants.java             ← hardware IDs and tuning numbers
 ├── RobotBehaviors.java        ← multi-subsystem coordinated actions
 ├── subsystems/
-│   └── Swerve.java            ← drivetrain subsystem
+│   └── Swerve.java            ← drivetrain subsystem (+ the Tuner X paste zone)
+├── teleop/
+│   └── DriverTeleop.java      ← @Teleop OpMode: joystick driving + button bindings
 └── auto/
     ├── AutoBuilder.java       ← static registry of subsystem references
     ├── AutoSequence.java      ← fluent builder for auto routines
@@ -71,7 +76,7 @@ robot/
     │   ├── Nodes.java         ← all named positions (starting poses, scoring spots)
     │   └── FieldFlip.java     ← mirrors Blue-alliance poses to Red using 180° rotational symmetry
     └── routines/
-        └── DriveForwardAuto.java  ← example: drive 5 meters and stop
+        └── DriveForwardAuto.java  ← example @Autonomous routine: drive 5 meters and stop
 ```
 
 ---
@@ -81,47 +86,53 @@ robot/
 Every mechanism (arm, elevator, intake, etc.) follows the same pattern:
 
 ```java
-import org.team1507.lib.core.util.CommandBuilder;
+import org.wpilib.command3.Command;
 
 public class MyMechanism extends Subsystem1507 {
 
     private final Motor1507 motor;
 
     public MyMechanism() {
+        super("MyMechanism");
         // Create motors using Constants for CAN IDs and MotorConfig for settings
-        motor = new Motor1507("MyMechanism/Motor", Motor1507.Type.FX, Constants.RobotMap.MY_MOTOR, kMyMechanism.CONFIG);
+        motor = new Motor1507(key("Motor"), Motor1507.Type.FX,
+            Constants.RobotMap.MY_MOTOR, Constants.CAN_BUS, kMyMechanism.CONFIG);
     }
 
     // One command per "thing the robot can do" with this mechanism
     public Command runCommand() {
-        return new CommandBuilder(this)
-            .named("MyMechanism.run")
-            .onExecute(() -> motor.runDuty(0.5))
-            .onEnd(motor::stop)
-            .runsUntilInterrupted();
+        return runRepeatedly(() -> motor.runDuty(0.5))
+            .whenCanceled(motor::stop)
+            .named("MyMechanism.run");
     }
 
-    public Command stopCommand() {
-        return new CommandBuilder(this)
-            .named("MyMechanism.stop")
-            .onInitialize(motor::stop)
-            .isFinished(true);
+    // What it does when no command is using it
+    @Override
+    public Command idle() {
+        return run(coroutine -> {
+            motor.stop();
+            coroutine.park();
+        })
+        .withPriority(Command.LOWEST_PRIORITY)
+        .named("MyMechanism.idle");
     }
 
     @Override
     public void periodic() {
-        // Optional: log values for debugging
-        log("velocity", motor.getRotorVelocity());
+        // Runs every loop, before commands. Log values for debugging.
+        log("Velocity", motor.getRotorVelocity());
     }
 }
 ```
 
 The key ideas:
-- `extends Subsystem1507` gives you `key()` and `log()` for telemetry
+- `extends Subsystem1507` gives you `key()` and `log()` for telemetry, and a `periodic()` that runs every loop
 - Motors are created using `Motor1507` (not raw CTRE classes)
 - Motor settings live in `Constants.java`, not inside the subsystem
-- Public methods return `Command` objects built with `CommandBuilder` — they describe *what to do*, not *do it right now*
-- Composition (running multiple commands in sequence or parallel) happens in `RobotBehaviors` using WPILib `Commands.*`, not inside the subsystem
+- Public methods return `Command` objects — they describe *what to do*, not *do it right now*. Every command needs a `.named(...)`.
+- Composition (running multiple commands in sequence or parallel) happens in `RobotBehaviors`, not inside the subsystem
+
+The full walkthrough is on [[Adding a Subsystem]].
 
 ---
 
@@ -134,7 +145,7 @@ Physical hardware (motors, encoders, IMU)
         ↓
    Subsystem (Swerve, Elevator, etc.)   ← processes data, exposes commands
         ↓
-   Robot.java   ← creates subsystems, binds commands to buttons
+   Robot.java / OpModes   ← create subsystems; OpModes bind commands to buttons
         ↓
    AutoBuilder / RobotBehaviors   ← coordinate multiple subsystems together
         ↓
@@ -145,7 +156,9 @@ Physical hardware (motors, encoders, IMU)
 
 ## Why Constants.java matters
 
-All hardware IDs (CAN IDs, USB ports) and tuning numbers (PID gains, setpoints, speeds) live in `Constants.java`. Nothing is hardcoded inside a subsystem.
+Hardware IDs (CAN IDs, USB ports) and tuning numbers (PID gains, setpoints, speeds) live in `Constants.java`. Nothing is hardcoded inside a subsystem.
+
+The one exception is the swerve drivetrain: its hardware settings live in the Tuner X paste zone at the top of `Swerve.java`, so they can be pasted straight from Phoenix Tuner X. See [[Swerve Drive]].
 
 This means:
 - You can change a CAN ID in one place without hunting through ten files
@@ -154,7 +167,7 @@ This means:
 
 ```java
 // Good — reads clearly, easy to change
-motor = new Motor1507("Elevator/Motor", Motor1507.Type.FX, RobotMap.ELEVATOR, kElevator.CONFIG);
+motor = new Motor1507(key("Motor"), Motor1507.Type.FX, RobotMap.ELEVATOR, Constants.CAN_BUS, kElevator.CONFIG);
 
 // Bad — CAN ID buried in constructor, PID hardcoded inside subsystem
 motor = new TalonFX(40);
@@ -165,11 +178,14 @@ motor.getConfigurator().apply(new Slot0Configs().withKP(5.0));
 
 ## The command-based pattern
 
-This robot uses WPILib's command-based framework. The short version:
+This robot uses WPILib's command-based framework, **Commands v3** (new for 2027). The short version:
 
-- A **subsystem** owns hardware and exposes what it *can* do as commands
-- A **command** describes a sequence of actions on a subsystem
-- The **CommandScheduler** runs all active commands each loop (every 20 ms)
-- **Button bindings** trigger commands when a button is pressed, held, or released
+- A **subsystem** (a v3 "mechanism") owns hardware and exposes what it *can* do as commands
+- A **command** describes what to do, reading top to bottom. Every command has a name.
+- The **Scheduler** runs all active commands each loop (every 20 ms). `LoggedRobot` runs it for you.
+- **OpModes** are what the drivers pick on the Driver Station: `@Autonomous` routines and `@Teleop` modes
+- **Button bindings** trigger commands when a button is pressed, held, or released. They live in the OpMode that uses them.
 
-You never call `motor.run()` directly from `Robot.java`. You call `subsystem.runCommand()` and bind it to a button. The scheduler handles the rest.
+You never call `motor.run()` directly from an OpMode. You call `subsystem.runCommand()` and bind it to a button. The scheduler handles the rest.
+
+> ⚠️ The one v3 rule: a loop inside a command must call `coroutine.yield()`, or the whole robot program freezes. See [[Adding a Subsystem]].
