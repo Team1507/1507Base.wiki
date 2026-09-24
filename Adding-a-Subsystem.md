@@ -68,7 +68,6 @@ package org.team1507.robot.subsystems;
 import org.wpilib.command3.Command;
 import org.team1507.lib.core.framework.Subsystem1507;
 import org.team1507.lib.core.impl.ctre.Motor1507;
-import org.team1507.robot.Constants;
 import org.team1507.robot.Constants.RobotMap;
 import org.team1507.robot.Constants.kIntake;
 
@@ -78,8 +77,7 @@ public class Intake extends Subsystem1507 {
 
     public Intake() {
         super("Intake");
-        roller = new Motor1507(key("Roller"), Motor1507.Type.FX,
-            RobotMap.INTAKE, Constants.CAN_BUS, kIntake.CONFIG);
+        roller = motor("Roller", Motor1507.Type.FX, RobotMap.INTAKE, kIntake.CONFIG);
     }
 
     // ── Commands ─────────────────────────────────────────────────────────
@@ -113,17 +111,22 @@ public class Intake extends Subsystem1507 {
 
     @Override
     public void periodic() {
-        roller.refresh();   // read the motor's latest values from CAN (required, first)
-        log("RPM",     roller.getRPM());
-        log("Current", roller.getStatorCurrent());
-    }
-
-    @Override
-    public void simulationPeriodic() {
-        roller.simulationPeriodic(0.02);   // without this, the motor doesn't move in sim
+        // The roller was already refreshed; its values are fresh.
+        log("RPM", roller.getRPM());
+        warnIf(roller.isStalled(), "Intake roller stalled");
     }
 }
 ```
+
+### What `motor(...)` does for you
+
+`motor("Roller", ...)` creates the motor, names its data `Intake/Roller/...`, and registers it with the subsystem. From then on, **every loop, automatically**:
+
+- the motor's latest values are read from CAN before `periodic()` runs, so every getter is fresh;
+- in the simulator, the motor moves toward whatever you told it to do;
+- the subsystem's total battery current is logged as `Intake/TotalSupplyCurrent` (for finding brownouts).
+
+You don't write any of that. (In 2026, every subsystem had to do it by hand, and forgetting the refresh meant the motor's values never changed.)
 
 ### How commands work (Commands v3)
 
@@ -164,9 +167,11 @@ Useful `coroutine` methods:
 | `coroutine.park()` | Stay running forever (until interrupted) |
 
 **Subsystem helpers** (from `Subsystem1507`):
-- `key("Roller")` builds the name `Intake/Roller`, so the motor's data shows up under the subsystem in AdvantageScope.
+- `motor("Name", type, canId, config)` creates and registers a motor (see above).
 - `log("Field", value)` records a value under `Intake/Field`.
-- `periodic()` runs every loop, before commands. Read sensors and log values here.
+- `warnIf(condition, "message")` shows a yellow alert on the dashboard **while** the condition is true, and clears it when it's fixed. `faultIf(...)` is the same, in red. Call them in `periodic()`.
+- `warn("message")` / `fault("message")` report a one-time problem.
+- `periodic()` runs every loop, before commands. Read sensors, log values, and flag problems here.
 
 ---
 
@@ -256,7 +261,7 @@ See [[Autonomous]] for more.
 2. Fix any compile errors. They point exactly to what's missing.
 3. Deploy to the robot, select the **Driver** teleop OpMode, and enable.
 4. Press the button you bound and check that the motor spins.
-5. Open AdvantageScope and check that `Intake/RPM` is reporting.
+5. Open AdvantageScope and check that `Intake/RPM` and `Intake/TotalSupplyCurrent` are reporting.
 
 ---
 
@@ -266,7 +271,7 @@ See [[Autonomous]] for more.
 |---------|-----|
 | **The whole robot freezes** when a command runs | A loop inside `run(coroutine -> ...)` is missing `coroutine.yield()`. Add it, or use `runRepeatedly`. |
 | Build error: command has no name | Every command needs `.named("Subsystem.action")` at the end. |
-| Motor doesn't move | Check the CAN ID matches Phoenix Tuner X and the motor is on `Constants.CAN_BUS`. |
+| Motor doesn't move | Check the CAN ID matches Phoenix Tuner X. Motors made with `motor(...)` go on `Constants.CAN_BUS`; for another bus, pass it: `motor("Name", type, id, bus, config)`. |
 | Motor moves the wrong direction | Change `.inverted(...)` in the `MotorConfig` in Constants. |
 | Button does nothing | Is the binding in the OpMode that's selected on the Driver Station? |
 | Motor keeps running after the button is released | Use `.whileTrue` (not `.onTrue`) for `runRepeatedly` commands, and add `.whenCanceled(motor::stop)`. |

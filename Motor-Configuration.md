@@ -102,6 +102,27 @@ MotorConfig.elevator()
     .build();
 ```
 
+### Smooth moves: Motion Magic
+
+Plain position control drives at the target as hard as the gains allow. **Motion Magic** speeds up, cruises, and slows down in time to stop on target, which is gentler on the mechanism and on the battery:
+
+```java
+MotorConfig.arm()
+    .gearRatio(50.0)
+    .withPID(40, 0, 0.5)
+    .withGravity(0.1)
+    .withMotionMagicDegrees(180, 360)     // max 180°/s, speeding up at 360°/s²
+    .build();
+
+MotorConfig.elevator()
+    .gearRatio(9.0)
+    .withDrumDiameterMeters(0.05)
+    .withMotionMagicMeters(1.5, 4.0)      // max 1.5 m/s, 4 m/s²
+    .build();
+```
+
+Setting these switches the config to Motion Magic; `setPosition(...)` and `setMeters(...)` then use it automatically. The build fails if Motion Magic has no speed limits, because CTRE's defaults are 0 and the mechanism would never move.
+
 "Close enough" tolerances (used to decide when a mechanism has reached its target):
 
 ```java
@@ -185,6 +206,7 @@ For TalonFXS (Minion) motors, use `.withCtreFxsConfig(cfg -> ...)`.
 | PID gains on a roller (torque control) | They'd be silently ignored |
 | Torque control without FOC | Needs `.withFOC()` / Phoenix Pro |
 | Gravity compensation on a flywheel | Only works with position control |
+| Motion Magic with no speed limits | The mechanism would never move |
 
 To add a check, add it to `MotorConfig.problems()`.
 

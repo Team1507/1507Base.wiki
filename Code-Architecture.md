@@ -96,8 +96,7 @@ public class MyMechanism extends Subsystem1507 {
     public MyMechanism() {
         super("MyMechanism");
         // Create motors using Constants for CAN IDs and MotorConfig for settings
-        motor = new Motor1507(key("Motor"), Motor1507.Type.FX,
-            Constants.RobotMap.MY_MOTOR, Constants.CAN_BUS, kMyMechanism.CONFIG);
+        motor = motor("Motor", Motor1507.Type.FX, Constants.RobotMap.MY_MOTOR, kMyMechanism.CONFIG);
     }
 
     // One command per "thing the robot can do" with this mechanism
@@ -127,7 +126,7 @@ public class MyMechanism extends Subsystem1507 {
 ```
 
 The key ideas:
-- `extends Subsystem1507` gives you `key()` and `log()` for telemetry, and a `periodic()` that runs every loop
+- `extends Subsystem1507` gives you `motor(...)` (motors that refresh, simulate and log their current automatically), `log()` and `warnIf()`, and a `periodic()` that runs every loop
 - Motors are created using `Motor1507` (not raw CTRE classes)
 - Motor settings live in `Constants.java`, not inside the subsystem
 - Public methods return `Command` objects — they describe *what to do*, not *do it right now*. Every command needs a `.named(...)`.
@@ -168,7 +167,7 @@ This means:
 
 ```java
 // Good — reads clearly, easy to change
-motor = new Motor1507(key("Motor"), Motor1507.Type.FX, RobotMap.ELEVATOR, Constants.CAN_BUS, kElevator.CONFIG);
+motor = motor("Motor", Motor1507.Type.FX, RobotMap.ELEVATOR, kElevator.CONFIG);
 
 // Bad — CAN ID buried in constructor, PID hardcoded inside subsystem
 motor = new TalonFX(40);
