@@ -126,7 +126,7 @@ The driver's joystick values are converted to a `ChassisVelocities` object (vx, 
 
 ### Field-relative vs robot-relative
 
-The default drive mode is **field-relative**: pushing the left joystick forward always moves the robot away from the driver, no matter which way the robot faces. `DriverTeleop` does this by rotating the joystick vector by the gyro heading (`toRobotRelative(heading)`).
+The default drive mode is **driver-relative** (often called field-oriented): pushing the left joystick forward always moves the robot away from the driver, no matter which way the robot faces, on either alliance. `DriverTeleop` does this with `toRobotRelative(swerve.getDriverRelativeHeading())`. See "Heading and the driver's point of view" below.
 
 ---
 
@@ -140,7 +140,7 @@ The default drive mode is **field-relative**: pushing the left joystick forward 
 | `driveCommand(velocities)` | Drives at fixed ChassisVelocities. Used by auto commands. |
 | `driveForTime(velocities, seconds)` | Drives at fixed velocities for a set number of seconds, then stops |
 | `brakeCommand()` | Locks all wheels in an X pattern — the robot resists being pushed |
-| `zeroHeadingCommand()` | Resets the gyro so the current direction becomes "forward" |
+| `zeroHeadingCommand()` | Tells the robot it's facing straight away from the driver (see "Heading and the driver's point of view") |
 | `resetPoseCommand(pose)` | Snaps the robot's known position to a given Pose2d |
 | `stopCommand()` | Cuts all motor output |
 
@@ -181,10 +181,12 @@ Bind it with `.whileTrue()` so it cancels when the button is released and contro
 driver.rightStick()
     .whileTrue(swerve.maintainHeadingToTarget(
         () -> new Pose2d(4.0, 4.1, Rotation2d.ZERO),   // the target's field position
-        () -> MathUtil.applyDeadband(-driver.getLeftY(), 0.12) * Swerve.MAX_SPEED,
-        () -> MathUtil.applyDeadband(-driver.getLeftX(), 0.12) * Swerve.MAX_SPEED
+        () -> MathUtil.applyDeadband(-driver.getLeftY(), DRIVER_DEADBAND) * Swerve.MAX_SPEED,
+        () -> MathUtil.applyDeadband(-driver.getLeftX(), DRIVER_DEADBAND) * Swerve.MAX_SPEED
     ));
 ```
+
+The x/y inputs are **driver-relative**, like normal teleop driving: pushing forward moves away from the driver on either alliance.
 
 ---
 
@@ -194,7 +196,7 @@ The robot tracks its own position on the field using **pose estimation**, a comb
 
 - **Wheel odometry**: how far each wheel has traveled, corrected for **coupling** (on swerve modules, steering the wheel also turns the drive gears a little; `kCoupleRatio` removes that from the distance)
 - **Gyro heading**: read at 100 Hz and corrected for signal delay
-- **Vision measurements** from QuestNav, when the Quest has a good lock (QuestNav is parked until it ships a 2027 build)
+- **Vision measurements** from QuestNav, when the Quest has a good lock. QuestNav is getting AprilTag support, which will make it our main source of field position. (It's parked until it ships a 2027 build.)
 
 The pose estimate is available via `swerve.getPose()` and is used by all autonomous drive commands.
 
@@ -209,14 +211,28 @@ Lower values = more trust. Increase the vision standard deviations if the Quest 
 
 ---
 
-## Gyro zeroing
+## Heading and the driver's point of view
 
-The robot's heading comes from a **Pigeon 2** IMU (gyro). Before every match:
+There are three different "headings." Using the wrong one is a classic bug:
 
-1. Place the robot facing **away from the driver station** (0° in field-relative coordinates)
-2. If needed, press the zero-heading button: the **bottom face button** (`driver.faceDown()`, **A** on an Xbox controller)
+| Method | What it means | Use it for |
+|--------|---------------|------------|
+| `getPose().getRotation()` | **Field heading.** Field coordinates are always measured from the **Blue** driver station: 0° points toward the Red alliance wall. | Auto, aiming, vision, anything about field positions |
+| `getDriverRelativeHeading()` | **Driver heading.** 0° = facing straight away from the driver, on either alliance. On Blue it equals the field heading; on Red it's the field heading − 180°. | Teleop driving |
+| `getGyroHeading()` | **Raw gyro.** 0° is wherever the robot pointed at power-on. The pose estimator turns this into the field heading. | Almost nothing directly |
 
-If you skip this step, field-relative driving will be wrong: the robot will think "forward" is some other direction.
+All three come from the same place: the pose estimator combines the gyro, the wheels and (soon) QuestNav vision. When vision corrects the pose, driving corrects with it.
+
+### The zero-heading button
+
+If the heading is ever wrong (for example, no vision and the robot was placed crooked):
+
+1. Point the robot **straight away from the driver**.
+2. Press the **bottom face button** (`driver.faceDown()`, **A** on an Xbox controller).
+
+This sets the field heading to the driver's forward direction: 0° on Blue, 180° on Red. It keeps the robot's position and doesn't touch the raw gyro. It works while disabled, too.
+
+> Until 2027, this button set the heading to 0° on **both** alliances. On Red, that made the field pose 180° wrong, which confused auto commands and vision.
 
 ---
 

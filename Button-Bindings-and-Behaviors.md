@@ -66,7 +66,8 @@ public DriverTeleop(Robot robot) {
     // Press Back to interrupt everything (failsafe)
     robot.driver.back().onTrue(RobotBehaviors.failsafe());
 
-    // Press the bottom face button (A) to zero the gyro heading
+    // Point the robot away from the driver, then press the bottom face button (A)
+    // to reset its heading (see Swerve Drive: "Heading and the driver's point of view")
     robot.driver.faceDown().onTrue(robot.swerve.zeroHeadingCommand());
 }
 ```
@@ -83,23 +84,24 @@ A **default command** runs whenever nothing else is using a subsystem. There are
 ```java
 robot.swerve.setDefaultCommand(
     robot.swerve.driveCommand(() -> {
-        double x   = MathUtil.applyDeadband(-robot.driver.getLeftY(),  0.12);
-        double y   = MathUtil.applyDeadband(-robot.driver.getLeftX(),  0.12);
-        double rot = MathUtil.applyDeadband(-robot.driver.getRightX(), 0.12);
+        double x   = MathUtil.applyDeadband(-robot.driver.getLeftY(),  DRIVER_DEADBAND);
+        double y   = MathUtil.applyDeadband(-robot.driver.getLeftX(),  DRIVER_DEADBAND);
+        double rot = MathUtil.applyDeadband(-robot.driver.getRightX(), DRIVER_DEADBAND);
 
-        // Sticks are field-relative; convert to robot-relative for the kinematics.
+        // Sticks are driver-relative: pushing forward always moves the robot
+        // away from the driver, on either alliance.
         return new ChassisVelocities(
             x   * Swerve.MAX_SPEED,
             y   * Swerve.MAX_SPEED,
-            rot * Math.PI
-        ).toRobotRelative(robot.swerve.getHeading());
+            rot * DRIVER_MAX_ROTATION
+        ).toRobotRelative(robot.swerve.getDriverRelativeHeading());
     })
 );
 ```
 
 When a different OpMode is selected, swerve goes back to its idle default automatically.
 
-`MathUtil.applyDeadband` filters out small joystick drift near the center. The value `0.12` means any input below 12% is treated as zero.
+`MathUtil.applyDeadband` filters out small joystick drift near the center. `DRIVER_DEADBAND` (0.12, in `Constants.kSwerve.kTuning`) means any input below 12% counts as zero. `DRIVER_MAX_ROTATION` sets how fast full right stick spins the robot.
 
 ---
 

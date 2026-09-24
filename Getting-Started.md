@@ -2,13 +2,17 @@
 
 This page walks you through setting up the project for the first time.
 
+> **Applies to the `SystemCore` branch** (WPILib 2027). It becomes `main` at kickoff. Until then, clone with `git clone -b SystemCore ...`.
+
 ---
 
 ## Prerequisites
 
 Install these before anything else:
 
-1. **WPILib 2026** — download the installer from [wpilib.org](https://wpilib.org). This installs VS Code, Java, and all the FRC tools in one step.
+1. **WPILib 2027** — until the full release, install the alpha from [SystemcoreTesting](https://github.com/wpilibsuite/SystemcoreTesting). This installs VS Code, Java, and all the FRC tools in one step, into `C:\Users\Public\wpilib\2027_alpha7`.
+
+> ⚠️ **Use the 2027 tools for 2027 code.** WPILib 2027 renamed some data types. The 2026 AdvantageScope and Elastic can't show them (for example, swerve module states show up empty). Open them from the 2027 install folder, or from 2027 VS Code with `WPILib: Start Tool`.
 2. **CTRE Phoenix Tuner X** — install from the Microsoft Store. Used to configure and tune motors.
 3. **Git** — download from [git-scm.com](https://git-scm.com). Required to clone the repo.
 
@@ -41,8 +45,11 @@ If the build succeeds with no errors, you're ready to go.
 ## Running the simulator
 
 1. Press `Ctrl+Shift+P` → `WPILib: Simulate Robot Code`.
-2. The WPILib Simulation GUI opens.
-3. You can connect a joystick and test basic driving without a real robot.
+2. When asked which extensions to use, check **Sim GUI** only.
+3. The WPILib Simulation GUI opens. Use its Driver Station panel to pick an OpMode (like **Driver** or **Drive Forward**) and enable.
+4. You can connect a joystick and test driving without a real robot.
+
+> If the console says **"Multiple user programs detected"**, you checked **Use Real DriverStation** while a Driver Station app was running. Use the sim GUI's Driver Station panel instead, or close the Driver Station app first.
 
 ---
 
@@ -50,7 +57,7 @@ If the build succeeds with no errors, you're ready to go.
 
 1. Connect to the robot's radio (Wi-Fi or USB tether).
 2. Press `Ctrl+Shift+P` → `WPILib: Deploy Robot Code`.
-3. The code compiles and uploads to the roboRIO automatically.
+3. The code compiles and uploads to the **SystemCore** automatically.
 
 ---
 
@@ -61,7 +68,7 @@ After cloning you'll see:
 ```
 1507Base/
 ├── src/main/java/org/team1507/   ← all Java source code
-├── vendordeps/                    ← vendor library configs (CTRE, QuestNav, AdvantageKit, PathPlanner)
+├── vendordeps/                    ← vendor library configs (CTRE Phoenix 6, Commands v3)
 ├── build.gradle                   ← build settings (Java version, main class, etc.)
 └── .wpilib/wpilib_preferences.json ← team number, year
 ```
@@ -70,10 +77,10 @@ The included vendor libraries are:
 
 | Library | Purpose |
 |---------|---------|
-| Phoenix6 (CTRE) | TalonFX motor controllers, CANcoder, Pigeon2 |
-| AdvantageKit | Logging and simulation infrastructure |
-| QuestNavLib | Meta Quest headset pose tracking |
-| PathPlannerLib | GUI-drawn autonomous path following |
+| Phoenix6 (CTRE) | TalonFX motor controllers, CANcoder, Pigeon 2 |
+| Commands v3 (WPILib) | The command framework: commands, triggers, scheduler |
+
+Waiting on a 2027 build: **QuestNavLib** (Meta Quest pose tracking; the code is parked in `parked/`). Removed for 2027: **PathPlanner** and **AdvantageKit**.
 
 See [[Code Architecture]] for a full breakdown of what each folder does.
 
