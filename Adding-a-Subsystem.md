@@ -113,9 +113,14 @@ public class Intake extends Subsystem1507 {
 
     @Override
     public void periodic() {
-        roller.refresh();   // read the motor's latest values from CAN
+        roller.refresh();   // read the motor's latest values from CAN (required, first)
         log("RPM",     roller.getRPM());
-        log("Current",  roller.getStatorCurrent());
+        log("Current", roller.getStatorCurrent());
+    }
+
+    @Override
+    public void simulationPeriodic() {
+        roller.simulationPeriodic(0.02);   // without this, the motor doesn't move in sim
     }
 }
 ```
