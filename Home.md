@@ -44,6 +44,7 @@ The rule behind it: the library can be complicated, so that the code **you** wri
 | [[Swerve Drive]] | How the drivetrain works, the Tuner X paste zone, and headings |
 | [[QuestNav]] | The Meta Quest headset for field position *(still describes 2026; QuestNav is waiting on a 2027 build)* |
 | [[Telemetry and Logging]] | What the match log records, and how to track down a brownout or loop overrun |
+| [[Future Plans]] | Ideas and improvements for later (add to it anytime) |
 
 ---
 

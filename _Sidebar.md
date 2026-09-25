@@ -28,3 +28,7 @@
 
 **Debugging**
 - [[Telemetry and Logging]]
+---
+
+**Planning**
+- [[Future Plans]]
