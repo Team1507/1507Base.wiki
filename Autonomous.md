@@ -151,7 +151,8 @@ Use it when match time is tight and a node mustn't hold up the rest of the auto.
 ```java
 new AutoSequence().maxSpeed(0.8)        // the whole auto at 80% of top speed
 .slow().checkpoint(node)                // this leg at half the auto's speed
-.creep().checkpoint(node)               // this leg at 30% of the auto's speed
+.creep().checkpoint(node)               // this leg at 30% of the auto's speed (lining up)
+.speed(0.7).checkpoint(node)            // this leg at 70% of the auto's speed
 .withSpeed(2.0).checkpoint(node)        // this leg at 2.0 m/s
 ```
 
@@ -316,7 +317,8 @@ If the robot gets stuck (pushed against something) or takes too long on one node
 | `driveTo(node)` + `pointToTarget(Hub.CENTER)` | `endpoint(node).facing(Hub.CENTER)` |
 | `parallel(seq -> seq.moveThrough(A, r), seq -> seq.intakeDeploy())` | `.intakeDeploy()` right after the **previous** checkpoint, then `.checkpoint(A).holdUntil(...deployed)`: the deploy happens while driving to A, and the robot waits at A until it's done (like 2026) |
 | `moveThroughBy(node, r, 2.7)` / `driveToBy(node, 5.9)` | `checkpoint(node).by(2.7)` / `endpoint(node).by(5.9)` |
-| `withSpeed(MaxSpeed * 0.5)` | `slow()` |
+| `withSpeed(MaxSpeed * 0.5)` | `slow()` (or `speed(0.5)`) |
+| `withSpeed(MaxSpeed * 0.7)` | `speed(0.7)` |
 | Speed in the chooser (`MAX_SPEED * 0.8`) | `.maxSpeed(0.8)` |
 | `driveDistance(0.25)` | `driveForwardMeters(0.25)` |
 | Separate Left and Right copies | One routine, mirrored |
