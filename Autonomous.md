@@ -115,6 +115,27 @@ Every node has a heading: `Node.at(x, y, degrees)`. While driving to a node, the
 
 ---
 
+## Waiting on a node: `.holdUntil(condition)`
+
+Sometimes the robot must not leave a node until something is done, like the intake being fully down before sweeping:
+
+```java
+.checkpoint(OVER_BUMP)
+.intakeDeploy()                                              // starts deploying while driving
+.slow().checkpoint(SUBWAY_ENTRY).holdUntil(AutoBuilder.robot.intakeArm::isDeployed)
+.slow().checkpoint(SUBWAY_EXIT)                              // only once the intake is down
+```
+
+The robot drives to the node, **stays on it** until the condition is true, then continues **without a full stop**. If the condition is already true when it arrives, it doesn't slow down at all. (2026 did this with `parallel(seq -> seq.moveThrough(X), seq -> seq.intakeDeploy())`.)
+
+It gives up after `kAuto.HOLD_TIMEOUT_SECONDS` (3 s), so a jammed mechanism can't stop the whole auto. For a tighter limit, add `.by(...)` too.
+
+> The condition must be something that finishes **on its own**, such as an action started *before* the node (like `intakeDeploy()` above). Steps written after the checkpoint don't run until the checkpoint is done, so they can't release the hold.
+
+Tip: in a routine that holds often, a local variable keeps the lines short: `var arm = AutoBuilder.robot.intakeArm;` then `.holdUntil(arm::isDeployed)`.
+
+---
+
 ## Time cutoffs: `.by(seconds)`
 
 ```java
@@ -245,6 +266,7 @@ The auto timer **starts automatically** when the routine starts.
 - `.heading()`, `.facing()` or `.by()` that isn't right after a path step;
 - a drivetrain step between a checkpoint and its endpoint;
 - a waypoint after the last checkpoint/endpoint (the robot would never drive to it);
+- `.holdUntil()` that isn't right after a path step;
 - a policy auto when the policy isn't installed.
 
 **`AutoRoutinesTest` builds every routine on every build.** A routine with a mistake, or with a route warning (a classic leg through the hub, policy nodes too far apart), fails the build, so it never reaches the robot.
@@ -253,7 +275,7 @@ The auto timer **starts automatically** when the routine starts.
 
 ## Groups (rarely needed)
 
-Checkpoints cover "do X while driving". For running several **actions** together, groups still exist. Each branch is written as a lambda, `seq -> seq.step1().step2()`:
+Checkpoints cover "do X while driving", and `.holdUntil` covers "wait here until X is done". For running several **actions** together, groups still exist. Each branch is written as a lambda, `seq -> seq.step1().step2()`:
 
 ```java
 .parallel(seq -> seq.spinUpShooter(), seq -> seq.raiseHood())    // ends when ALL finish
@@ -278,6 +300,7 @@ Branches can't contain path steps.
 | `Commands/Events` | Every step's start and end (`START Swerve.resetPose`, `START Auto.route to node 2`, ...) |
 | `Auto/Route/Events` | Every node: `REACHED node 0 CHECKPOINT`, `CUT OFF (time)`, `GAVE UP (stuck)` |
 | `Auto/Route/Target`, `Auto/Route/Node` | The node being driven to, every loop (AdvantageScope can draw the target on the field) |
+| `Auto/Route/Holding` | True while the robot is waiting on a node for `.holdUntil` |
 | `Auto/Mirrored`, `Auto/Driver` | Whether the routine ran mirrored, and which driver |
 
 If the robot gets stuck (pushed against something) or takes too long on one node, the route gives up, logs why, and the auto continues instead of hanging.
@@ -291,7 +314,7 @@ If the robot gets stuck (pushed against something) or takes too long on one node
 | `moveThrough(node, 0.2)` | `checkpoint(node, Accuracy.TIGHT)` |
 | `driveTo(node)` | `endpoint(node)` |
 | `driveTo(node)` + `pointToTarget(Hub.CENTER)` | `endpoint(node).facing(Hub.CENTER)` |
-| `parallel(seq -> seq.moveThrough(A, r), seq -> seq.intakeDeploy())` | `.intakeDeploy()` right after the **previous** checkpoint, then `.checkpoint(A)`: the deploy happens while driving to A |
+| `parallel(seq -> seq.moveThrough(A, r), seq -> seq.intakeDeploy())` | `.intakeDeploy()` right after the **previous** checkpoint, then `.checkpoint(A).holdUntil(...deployed)`: the deploy happens while driving to A, and the robot waits at A until it's done (like 2026) |
 | `moveThroughBy(node, r, 2.7)` / `driveToBy(node, 5.9)` | `checkpoint(node).by(2.7)` / `endpoint(node).by(5.9)` |
 | `withSpeed(MaxSpeed * 0.5)` | `slow()` |
 | Speed in the chooser (`MAX_SPEED * 0.8`) | `.maxSpeed(0.8)` |

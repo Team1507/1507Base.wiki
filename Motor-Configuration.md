@@ -91,6 +91,8 @@ Set the gear ratio so the motor works in **mechanism** units (arm degrees, flywh
 .gearRatio(50.0)                     // 50 motor turns = 1 arm turn
 ```
 
+> **The gains change units too.** `gearRatio` sets CTRE's own gear ratio (SensorToMechanismRatio), so the motor controller measures its error in **mechanism** turns. Gains that were tuned *without* a gear ratio (in motor turns, like most 2026 code) must be **multiplied by the ratio**: kP, kI, kD, kV and kA. kS and kG stay the same (they're volts). Example: the 2026 hopper's kP of 0.11 per motor turn becomes 0.11 × 1389 = 153 with `.gearRatio(1389)`. Skip this and the mechanism is ~1,400× too weak. It won't show up in the simulator, only on the robot.
+
 For elevators, also give the drum or sprocket diameter, so the motor can work in meters and inches:
 
 ```java
