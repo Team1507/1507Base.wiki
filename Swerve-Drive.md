@@ -172,10 +172,9 @@ The default drive mode is **driver-relative** (often called field-oriented): pus
 
 | Command | What it does |
 |---------|-------------|
-| `driveToPoint(target, velocity, stopAtEnd)` | Drives to a field pose using APF deceleration, with stall detection. |
-| `moveThroughPose(target, maxSpeed, maxAngular, passRadius)` | Passes through a waypoint at constant speed. Finishes when within `passRadius` meters. |
-| `moveThroughPose(target, maxSpeed, maxAngular)` | Same, using the default pass radius (`MOVE_THROUGH_DEFAULT_RADIUS` in `kTuning`). |
-| `driveForwardMeters(distance, velocity, stopAtEnd)` | Drives straight forward a fixed distance along the robot's current heading, with the same stall detection as `driveToPoint`. |
+| `driveForwardMeters(distance, velocity, stopAtEnd)` | Drives straight forward a fixed distance along the robot's current heading. Gives up if the robot stops making progress. |
+
+Driving to field positions in autos is done by **routes** (`checkpoint` / `waypoint` / `endpoint` in `AutoSequence`), which replaced 2026's `driveToPoint` and `moveThroughPose`. Swerve implements `RouteDrivetrain` so the route runner (`lib/core/auto/RouteRunner`) can drive it. See [[Autonomous]].
 
 ---
 

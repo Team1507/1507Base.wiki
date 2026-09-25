@@ -38,6 +38,12 @@ You almost never edit `lib/core/`. It was written once and works across any robo
 
 ```
 lib/core/
+├── auto/
+│   ├── RouteRunner.java       ← drives an auto route: checkpoints, cutoffs, giving up, heading
+│   ├── RouteDriver.java       ← the plug-in that picks direction and speed (classic or policy)
+│   ├── ClassicRouteDriver.java  ← straight lines between nodes
+│   ├── RouteDrivetrain.java   ← what a route needs from the drivetrain (Swerve implements it)
+│   └── RouteNode, RouteProgress, RouteConfig, RouteGeometry  ← route data and checks
 ├── framework/
 │   ├── LoggedRobot.java       ← base robot class (extends OpModeRobot, runs the scheduler)
 │   ├── Subsystem1507.java     ← base subsystem class (a Commands v3 Mechanism)
@@ -49,7 +55,8 @@ lib/core/
 │   ├── RobotHealthLog.java    ← battery, brownout, loop time, CAN buses, PDH
 │   └── CommandLog.java        ← every command start/end, and each subsystem's current command
 ├── swerve/
-│   └── SwerveModule1507.java  ← one swerve module (drive + steer + encoder)
+│   ├── SwerveModule1507.java  ← one swerve module (drive + steer + encoder)
+│   └── SwerveAccelLimiter.java  ← acceleration limits applied to every drive command
 ├── util/
 │   ├── MotorConfig.java       ← declarative motor configuration builder
 │   └── Alliance.java          ← helper: is the robot Red or Blue this match?
@@ -68,14 +75,18 @@ robot/
 ├── teleop/
 │   └── DriverTeleop.java      ← @Teleop OpMode: joystick driving + button bindings
 └── auto/
-    ├── AutoBuilder.java       ← static registry of subsystem references
-    ├── AutoSequence.java      ← fluent builder for auto routines
+    ├── AutoBuilder.java       ← gives autos the Robot (AutoBuilder.robot.<subsystem>)
+    ├── AutoSequence.java      ← builds auto routines: checkpoint / waypoint / endpoint + actions
+    ├── Driver.java            ← CLASSIC (default) or POLICY
+    ├── Side.java              ← LEFT / RIGHT, for mirroring
+    ├── PoseSeeds.java         ← Seed Left / Center / Right dashboard buttons
     ├── nodes/
     │   ├── Node.java          ← a named field position
     │   ├── Nodes.java         ← all named positions (starting poses, scoring spots)
-    │   └── FieldFlip.java     ← mirrors Blue-alliance poses to Red using 180° rotational symmetry
+    │   └── FieldFlip.java     ← flips Blue poses to Red, and mirrors right-side routines to the left
     └── routines/
-        └── DriveForwardAuto.java  ← example @Autonomous routine: drive 5 meters and stop
+        ├── DriveForwardAuto.java  ← simplest routine: drive 5 meters and stop
+        └── ExampleRouteAuto.java  ← a route with each kind of path step: copy this one
 ```
 
 ---
@@ -145,7 +156,7 @@ Physical hardware (motors, encoders, IMU)
         ↓
    Robot.java / OpModes   ← create subsystems; OpModes bind commands to buttons
         ↓
-   AutoBuilder / RobotBehaviors   ← coordinate multiple subsystems together
+   AutoSequence / RobotBehaviors   ← coordinate multiple subsystems together
         ↓
    Driver controllers / auto routines   ← trigger commands
 ```

@@ -171,15 +171,14 @@ robot.driver.rightTrigger().whileTrue(RobotBehaviors.shoot(robot.shooter, robot.
 ### Using a behavior in auto
 
 ```java
-// In AutoSequence.java, add a one-line wrapper:
+// In AutoSequence.java (ROBOT ACTIONS section), add a one-line wrapper:
 public AutoSequence shoot() {
-    steps.add(RobotBehaviors.shoot(AutoBuilder.shooter, AutoBuilder.feeder));
-    return this;
+    return add("shoot", place -> RobotBehaviors.shoot(AutoBuilder.robot.shooter, AutoBuilder.robot.feeder));
 }
 
 // Then in a routine:
 new AutoSequence()
-    .driveToPoint(Nodes.Robot.Score.RIGHT, true)
+    .endpoint(Nodes.Robot.Score.RIGHT).facing(Nodes.FieldElements.Hub.CENTER)
     .shoot()
     .build();
 ```

@@ -132,8 +132,8 @@ Starting values: drive 80 A stator / 28 A supply, steer 60 A stator / 40 A suppl
 
 | | |
 |---|---|
-| **What** | Heading control gains, auto arrival thresholds, pose-estimator trust, wheel-wear scale |
-| **Where** | `Constants.java`: `kSwerve.kTuning` |
+| **What** | Heading control gains, auto arrival thresholds, checkpoint accuracy presets, pose-estimator trust, wheel-wear scale |
+| **Where** | `Constants.java`: `kSwerve.kTuning` and `kAuto` (the `Accuracy` presets) |
 | **How** | Tune once the robot drives well. Revisit `DRIVE_METERS_SCALE` during the season as the tread wears. |
 | **Done when** | Autos arrive where they should, and heading snaps are quick without overshoot. |
 

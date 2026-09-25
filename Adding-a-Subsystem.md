@@ -16,7 +16,7 @@ The example throughout this page is an **Intake**: a single spinning roller that
 | `robot/subsystems/Intake.java` | New file: the subsystem itself |
 | `Robot.java` | Create it and set its default command |
 | `robot/teleop/DriverTeleop.java` | Button bindings |
-| `AutoBuilder.java` + `AutoSequence.java` | Only if auto routines need it |
+| `AutoSequence.java` | Only if auto routines need it: a one-line wrapper per action |
 
 > **Shortcut:** In VS Code, right-click the `subsystems` folder → **Create a new class/command** → **Subsystem1507**. You get a file with the structure from Step 3 already filled in.
 
@@ -192,7 +192,6 @@ public final class Robot extends LoggedRobot {
         swerve.setDefaultCommand(swerve.idle());
         intake.setDefaultCommand(intake.idle());   // ADD THIS
 
-        AutoBuilder.init(swerve, intake);          // UPDATE if autos use it (Step 6)
 
         driver = new CommandGamepad(RobotMap.DRIVER_CONTROLLER);
     }
@@ -221,34 +220,29 @@ Bindings made in an OpMode only work while that OpMode is selected on the Driver
 
 ## Step 6: Use it in autonomous (optional)
 
-1. Register it in `AutoBuilder.java`:
+There's nothing to register: every subsystem in `Robot.java` is available to autos as `AutoBuilder.robot.intake`.
+
+1. Add wrapper methods in `AutoSequence.java`, in the **ROBOT ACTIONS** section. `runCommand()` never finishes on its own, so it starts in the background, and a second wrapper stops it:
 
 ```java
-public static Swerve swerve;
-public static Intake intake;   // ADD THIS
+public AutoSequence intakeRollersOn() {
+    return runInBackground("intakeRollersOn", AutoBuilder.robot.intake.runCommand());
+}
 
-public static void init(Swerve swerve, Intake intake) {
-    AutoBuilder.swerve = swerve;
-    AutoBuilder.intake = intake;   // ADD THIS
+public AutoSequence intakeRollersOff() {
+    return add("intakeRollersOff", place -> AutoBuilder.robot.intake.stopCommand());
 }
 ```
 
-2. Add wrapper methods in `AutoSequence.java`:
+   An action that finishes on its own (deploying an arm) uses `add(...)` like `intakeRollersOff`.
+
+2. Use it in a routine. After a checkpoint, it happens while the robot keeps driving:
 
 ```java
-public AutoSequence intakeRun() {
-    steps.add(AutoBuilder.intake.runCommand());
-    return this;
-}
-```
-
-3. Use it in a routine. `runCommand()` never finishes on its own, so run it alongside something that does:
-
-```java
-.deadline(
-    seq -> seq.driveForwardMeters(2.0, true),   // drives, then the group ends
-    seq -> seq.intakeRun()                       // runs until the drive finishes
-)
+.checkpoint(Nodes.Robot.Waypoint.MIDFIELD_RIGHT)
+.intakeRollersOn()                 // rollers on, robot still driving
+.endpoint(Nodes.Robot.Score.RIGHT)
+.intakeRollersOff()                // robot stopped
 ```
 
 See [[Autonomous]] for more.
@@ -275,5 +269,5 @@ See [[Autonomous]] for more.
 | Motor moves the wrong direction | Change `.inverted(...)` in the `MotorConfig` in Constants. |
 | Button does nothing | Is the binding in the OpMode that's selected on the Driver Station? |
 | Motor keeps running after the button is released | Use `.whileTrue` (not `.onTrue`) for `runRepeatedly` commands, and add `.whenCanceled(motor::stop)`. |
-| `NullPointerException` at startup | You forgot to create the subsystem in `Robot()`, or to add it to `AutoBuilder.init()`. |
+| `NullPointerException` at startup | You forgot to create the subsystem in `Robot()`. |
 | Robot browns out when the mechanism runs | Lower the supply current limit in the config, or the current you ask for. |

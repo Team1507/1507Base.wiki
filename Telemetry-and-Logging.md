@@ -30,6 +30,7 @@ The 2027 base logs all of that every loop, with **no logging code in your subsys
 | `<Subsystem>/PeriodicMs` | How long that subsystem's `periodic()` took | every loop |
 | `<Subsystem>/<Motor>/...` | Every motor signal (below) | every loop |
 | `Commands/Events` | Every command start and end (below) | when it happens |
+| `Auto/Route/Events`, `Auto/Route/Target` | Each auto route node reached, cut off or given up; the node being driven to (see [Autonomous](Autonomous#reading-an-auto-in-the-log)) | when it happens / every loop |
 | `DS:...` | Joysticks, enabled/disabled, auto/teleop, match number | when it changes |
 | `console` | Everything the robot program printed (on the robot only) | when it happens |
 
